@@ -1,0 +1,15 @@
+{
+  "repository": "dineshadhi/moqqy",
+  "commit": "3080b0fcec4710bb49265f639fc7378217f4dd75",
+  "path": "web/public/js/moqqy",
+  "files": {
+    "audio.js": "3e0a344a9c4e4b1b991e0647e20214745e28f25dbb99bb8df48fe1ed0cb241f7",
+    "capture-worklet.js": "67a9060d3c23b728d4227965efec6a80a237e621c5087c283479b5c4d499fcfd",
+    "data.js": "e409b51d18a87751f7a1bb30b731b417063abca9adaa16ce5e4f72a0bb4aba21",
+    "index.js": "0452e5fb4e680b43ee4deaf5664cf38233c507baa3eeafb5d931b0c03c2bddf8",
+    "media.js": "8acf1fe54ea168a4faa615b11b92670989b8b5745f68e0db52669eccb2e33171",
+    "session.d.ts": "04189ba7a27f3853b74085e7e0d6afd0e2b3bde419a235201a8b4ba4082cb233",
+    "session.js": "436f60a5237d56acfdaa30ec3e38479c52da4032358a4c4c4ae5a6d2b2a06be9",
+    "wire.js": "4dcf30b496db9e652c2c89126c5842570ae0e440f9eb448e4fd7fd96fc425fcf"
+  }
+}

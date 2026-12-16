@@ -1,0 +1,12 @@
+// vendor/moqqy must stay an unchanged copy of moqqy's browser client.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+test("vendor/moqqy matches VENDOR.json", () => {
+  const script = fileURLToPath(new URL("../scripts/sync-moqqy.mjs", import.meta.url));
+  const out = execFileSync(process.execPath, [script, "--check"], { encoding: "utf8" });
+  assert.match(out, /vendor\/moqqy is moqqy [0-9a-f]{12}/);
+});

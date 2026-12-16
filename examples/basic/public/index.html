@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>moqqy-meet example</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <!-- Start or join a call. -->
+    <main id="home" class="view panel">
+      <h1>moqqy-meet example</h1>
+      <p>A small video call app built on the moqqy-meet library.</p>
+      <button id="home-new" class="primary">New call</button>
+      <form id="home-join">
+        <label for="home-code">Or join with a code</label>
+        <div class="row">
+          <input id="home-code" placeholder="kfr-tmb-wad" autocomplete="off" />
+          <button>Join</button>
+        </div>
+      </form>
+      <p id="home-error" class="error" hidden></p>
+    </main>
+
+    <!-- Pick a name before going in. -->
+    <main id="setup" class="view panel" hidden>
+      <h1>Join <span id="setup-code"></span></h1>
+      <p id="setup-who"></p>
+      <label for="setup-name">Your name</label>
+      <input id="setup-name" maxlength="60" autocomplete="name" />
+      <button id="setup-go" class="primary">Join call</button>
+      <p class="hint">Share this page's address to invite people.</p>
+    </main>
+
+    <!-- The call. -->
+    <main id="call" class="view" hidden>
+      <section id="stage" aria-label="People in the call"></section>
+      <aside id="chat" aria-label="Chat">
+        <ol id="chat-list"></ol>
+        <form id="chat-form">
+          <input id="chat-input" placeholder="Message everyone" maxlength="2000" autocomplete="off" />
+        </form>
+      </aside>
+      <footer id="controls">
+        <span id="status"></span>
+        <button id="ctl-mic" aria-pressed="false">Mic</button>
+        <button id="ctl-cam" aria-pressed="false">Camera</button>
+        <button id="ctl-screen" aria-pressed="false">Share screen</button>
+        <button id="ctl-hand" aria-pressed="false">Raise hand</button>
+        <button id="ctl-sound" hidden>Turn on sound</button>
+        <button id="ctl-leave" class="danger">Leave</button>
+      </footer>
+    </main>
+
+    <!-- After the call. -->
+    <main id="end" class="view panel" hidden>
+      <h1 id="end-title">You left the call</h1>
+      <p id="end-text"></p>
+      <a href="/" class="button">Home</a>
+    </main>
+  </body>
+</html>
