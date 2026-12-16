@@ -1,0 +1,6 @@
+node_modules/
+*.log
+.wrangler/
+.dev.vars
+examples/*/public/lib/
+e2e-screenshots/
