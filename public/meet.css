@@ -166,11 +166,34 @@ body.in-call .meet-main { min-height: 0; }
 .code-pill:hover { border-color: var(--line-strong); background: var(--surface-2); }
 .code-pill svg { width: 16px; height: 16px; color: var(--text-3); }
 .call-banner {
-  margin: 0 auto; padding: 0.35rem 0.85rem; border-radius: 999px; font-size: 0.86rem;
-  color: #1b1405; background: var(--amber); animation: pop 0.25s ease;
+  --status-color: #94bbff;
+  display: flex; align-items: center; gap: 0.8rem;
+  margin: 0.4rem 1rem; padding: 0.65rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--status-color) 32%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--status-color) 10%, var(--surface));
+  color: var(--text);
 }
+.call-banner[data-state="recovering"] { --status-color: var(--amber); }
+.call-banner[data-state="connected"] {
+  --status-color: #83d9aa;
+  align-self: flex-start; padding: 0.3rem 0.7rem;
+  border-radius: 999px; font-size: 0.8rem;
+}
+.connection-indicator {
+  width: 0.65rem; height: 0.65rem; flex: none; border-radius: 50%;
+  background: var(--status-color);
+}
+.call-banner:not([data-state="connected"]) .connection-indicator {
+  animation: connection-pulse 1.5s ease-in-out infinite alternate;
+}
+@keyframes connection-pulse { to { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) {
+  .call-banner .connection-indicator { animation: none; }
+}
+#connection-title { display: block; }
+#connection-detail:not(:empty) { display: block; color: var(--text-2); font-size: 0.85rem; }
 .call-clock { margin-left: auto; font: 500 0.88rem var(--mono); color: var(--text-3); font-variant-numeric: tabular-nums; }
-.call-banner:not([hidden]) + .call-clock { margin-left: 0; }
 
 .call-stage { position: relative; flex: 1; min-height: 0; display: flex; padding: 0.5rem 1rem; gap: 10px; }
 .grid {
@@ -246,9 +269,19 @@ body.in-call .meet-main { min-height: 0; }
 .tile .avatar { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); --size: clamp(48px, 22%, 96px); transition: opacity 0.2s ease; }
 .tile.has-video .avatar { opacity: 0; }
 .tile.screen .avatar { display: none; }
-.tile.screen.loading::after {
-  content: "Waiting for the screen…"; position: absolute; inset: 0; display: grid; place-items: center;
-  font-size: 0.9rem; color: var(--text-2);
+.tile-waiting {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  gap: 0.55rem; padding: 0.5rem; background: rgb(5 7 11 / 0.78); color: #fff;
+  font-size: 0.85rem; text-align: center; pointer-events: none;
+}
+.tile-spinner {
+  flex: none; width: 1em; height: 1em;
+  border: 2px solid rgb(255 255 255 / 0.35); border-top-color: currentColor;
+  border-radius: 50%; animation: tile-spin 0.8s linear infinite;
+}
+@keyframes tile-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .tile-spinner { animation: none; }
 }
 
 .tile-label {
@@ -449,6 +482,17 @@ button.toast { cursor: pointer; }
 /* ------------------------------------------------------------------ */
 
 .meet-end { min-height: calc(100vh - var(--header-h)); display: grid; place-content: center; text-align: center; padding-bottom: 6rem; }
+.end-card {
+  width: min(100%, 36rem); padding: clamp(1.5rem, 5vw, 3rem);
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.end-state {
+  display: inline-flex; align-items: center; gap: 0.55rem; margin-bottom: 1rem;
+  padding: 0.35rem 0.8rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600;
+  color: var(--red); background: color-mix(in srgb, var(--red) 12%, var(--surface));
+}
+.end-state::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: currentColor; }
 .meet-end h1 { font-size: clamp(1.9rem, 4vw, 2.7rem); margin-bottom: 0.75rem; }
 .meet-end p { max-width: 32rem; margin: 0 auto 1.6rem; color: var(--text-2); }
 .end-actions { display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap; }
@@ -547,3 +591,11 @@ button.toast { cursor: pointer; }
 /* Round avatars in tall tiles, and the meeting code on one line on phones. */
 .tile .avatar { height: auto; aspect-ratio: 1; }
 .code-pill { white-space: nowrap; flex-shrink: 0; }
+
+
+/* Keep local tile actions separate from the preview visibility toggle. */
+.self-view > .self .tile-actions { left: 6px; right: auto; top: 6px; gap: 4px; }
+.self-view > .self .tile-actions button { width: 26px; height: 26px; }
+.self-view > .self .tile-pin { opacity: 1; }
+.call-stage.presenting .grid[data-count="0"] { display: none; }
+.spot > .self video, .tile.self:fullscreen video { object-fit: contain; }

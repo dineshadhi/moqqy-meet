@@ -4,6 +4,8 @@
 
 The first version: a video call app to deploy on Cloudflare.
 
+- Choose a camera resolution before joining. Meet remembers the choice and uses it as the target for camera capture and encoding.
+
 - Sync moqqy's network-recovery fix: replace stale media after a network switch
   or signaling recovery, bound startup attempts, and recover stalled incoming
   audio/video without releasing camera or microphone tracks. Add a browser
