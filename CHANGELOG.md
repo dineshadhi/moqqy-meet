@@ -2,9 +2,9 @@
 
 ## 0.1.0 (unreleased)
 
-The first version.
+The first version: a video call app to deploy on Cloudflare.
 
-- `Room`: join and leave, people, chat, app signals, reconnecting on its own, and media over MoQ (camera, microphone and screen) through moqqy's browser client.
-- `moqqy-meet/cloudflare`: a room Durable Object and the Worker routes to make and join rooms, with checks for who may create and join.
-- `moqqy-meet/server`: the room logic with no I/O (`RoomCore`) and an in-memory server.
-- TypeScript declarations, an example app, and tests from units to two people in a call in headless Chrome.
+- Start a call, share its link or code, join with a name: camera, microphone, screen sharing, raised hands and chat, with media over MoQ through a relay.
+- Settings from Worker variables and secrets: title, button colour, which features are on, who may start a call (anyone, a key, or a Turnstile check), the most people in a call, and the relay namespace.
+- Built on moqqy's meet library (`public/moqqy/meet/`), copied from moqqy and checked against it in CI.
+- Tests: the settings and the Worker under Node, the Worker and Durable Object under `wrangler dev`, and two people in a call in headless Chrome.

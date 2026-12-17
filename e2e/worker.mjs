@@ -1,15 +1,16 @@
-// The library against the real Worker and Durable Object, from Node: the
-// example under `wrangler dev`, and Room clients joining it over real
-// WebSockets. Node has no WebTransport, so this covers everything but media
-// (signalling, people, chat, signals, leaving, refusals); e2e/example.mjs
-// covers media in Chrome.
+// moqqy-meet's Worker and Durable Object, from Node: the Worker under
+// `wrangler dev` with a deployment's settings (a key to start calls, at
+// most three people, its own title and namespace), and moqqy's meet Room
+// clients joining it over real WebSockets. Node has no WebTransport, so
+// this covers everything but media (settings, starting a call, people,
+// chat, signals, leaving, refusals); e2e/app.mjs covers media in Chrome.
 //
 //   node e2e/worker.mjs
 //
 // Copyright the moqqy authors. Licensed under MIT OR Apache-2.0.
 
 import assert from "node:assert/strict";
-import { MeetError, Room } from "../src/index.js";
+import { MeetError, Room } from "../public/moqqy/meet/index.js";
 import { startWorker } from "./wrangler.mjs";
 
 const once = (emitter, event, test = () => true) =>
@@ -23,11 +24,24 @@ const once = (emitter, event, test = () => true) =>
     });
   });
 
-const worker = await startWorker({ relayUrl: "" });
+const worker = await startWorker({
+  relayUrl: "",
+  vars: { MEET_TITLE: "Acme Calls", MEET_CREATE: "key", MEET_MAX_PARTICIPANTS: "3", MEET_NAMESPACE_PREFIX: "acme/calls", MEET_FEATURES: "chat,hand" },
+  secrets: { MEET_CREATE_KEY: "open sesame" },
+});
 let failed = false;
 try {
   const { base } = worker;
-  const made = await fetch(`${base}/api/meet`, { method: "POST" });
+
+  // The page's settings: no secrets in them.
+  const config = await (await fetch(`${base}/api/config`)).json();
+  assert.deepEqual(config, { title: "Acme Calls", accent: "#4f6bed", features: ["chat", "hand"], create: "key", turnstileSiteKey: "", maxParticipants: 3, media: false });
+
+  // Starting a call takes the key.
+  const post = (body) => fetch(`${base}/api/meet`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  assert.equal((await post({})).status, 403);
+  assert.equal((await post({ key: "open sesam" })).status, 403);
+  const made = await post({ key: "open sesame" });
   assert.equal(made.status, 201);
   const { room: id } = await made.json();
   assert.match(id, /^[a-hjkmnp-z]{3}-[a-hjkmnp-z]{3}-[a-hjkmnp-z]{3}$/);
@@ -40,8 +54,8 @@ try {
   await ada.join();
   assert.equal(ada.connectionState, "connected");
   assert.equal(ada.roomId, id);
-  assert.equal(ada.namespace, `moqqy/meet/${id}`);
-  assert.equal(ada.prefix, `moqqy/meet/${id}/${ada.localParticipant.id}`);
+  assert.equal(ada.namespace, `acme/calls/${id}`);
+  assert.equal(ada.prefix, `acme/calls/${id}/${ada.localParticipant.id}`);
   assert.equal(ada.relay, null, "no relay set: chat only");
   const adaSeesBob = once(ada, "participantJoined");
   await bob.join();
@@ -79,6 +93,12 @@ try {
   assert.ok(cy.messages.some((m) => m.text === "Hello Bob"));
   assert.equal(cy.participants.size, 2);
 
+  // A fourth person is one too many for this deployment.
+  const dee = new Room({ url, name: "Dee" });
+  const full = await dee.join().catch((e) => e);
+  assert.ok(full instanceof MeetError);
+  assert.equal(full.reason, "full");
+
   // Leaving: the others drop them at once.
   const gone = once(ada, "participantLeft");
   await bob.leave();
@@ -96,7 +116,11 @@ try {
   assert.equal((await fetch(`${base}/api/meet`)).status, 405);
 
   await ada.leave();
-  console.log("ok: rooms, people, chat, signals and leaving work against the Durable Object");
+  assert.equal((await fetch(`${base}/api/nothing`)).status, 404);
+  assert.match(await (await fetch(`${base}/r/abc-def-ghj`)).text(), /<title>/, "call links serve the page");
+  assert.equal((await fetch(`${base}/moqqy/meet/server/core.js`)).headers.get("content-type")?.includes("javascript"), false, "server code is not served");
+
+  console.log("ok: settings, starting a call with a key, the size limit, people, chat, signals and leaving work against the Durable Object");
 } catch (e) {
   failed = true;
   console.error(e);

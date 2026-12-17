@@ -1,4 +1,4 @@
-// moqqy-meet on Cloudflare: one Durable Object per room, and a fetch
+// moqqy meet on Cloudflare: one Durable Object per room, and a fetch
 // handler for the routes a Room client uses.
 //
 //   POST {basePath}              make a room (a new meeting code, or { id })
@@ -7,7 +7,7 @@
 //
 // In your Worker:
 //
-//   import { MeetRoom, createMeetHandler } from "moqqy-meet/cloudflare";
+//   import { MeetRoom, createMeetHandler } from "./js/moqqy/meet/server/cloudflare.js";
 //   export { MeetRoom };
 //   const meet = createMeetHandler({ relayUrl: (env) => env.MOQ_RELAY_URL });
 //   export default {
@@ -37,8 +37,9 @@ function json(body, status = 200, headers = {}) {
 
 /**
  * Makes a Durable Object class for rooms with these options (see DEFAULTS
- * in core.js). Export the class from your Worker under the name your
- * binding's class_name gives.
+ * in core.js), or with options read from the Worker's env by a function
+ * `(env) => options`, for settings kept in wrangler vars. Export the class
+ * from your Worker under the name your binding's class_name gives.
  */
 export function createMeetRoom(options = {}) {
   return class MeetRoom {
@@ -47,7 +48,7 @@ export function createMeetRoom(options = {}) {
       this.env = env;
       this.core = new RoomCore({
         storage: ctx.storage,
-        options,
+        options: typeof options === "function" ? options(env) : options,
         host: {
           connections: () =>
             ctx.getWebSockets().filter((ws) => ws.readyState === undefined || ws.readyState === WS_OPEN),

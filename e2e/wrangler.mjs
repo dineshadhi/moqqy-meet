@@ -1,8 +1,9 @@
-// Runs the example Worker (examples/basic) under `wrangler dev`, with the
-// real room Durable Object, for the end-to-end checks.
+// Runs moqqy-meet's Worker under `wrangler dev`, with the real room Durable
+// Object, for the end-to-end checks.
 //
 // Optional: WRANGLER (command to run wrangler, default "npx -y wrangler@4"),
 // MOQ_RELAY_URL (handed to people in the call, so media flows).
+// startWorker({ vars, secrets }) runs it with other settings.
 //
 // Copyright the moqqy authors. Licensed under MIT OR Apache-2.0.
 
@@ -12,9 +13,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const EXAMPLE = resolve(dirname(fileURLToPath(import.meta.url)), "../examples/basic");
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-export async function startWorker({ relayUrl = (process.env.MOQ_RELAY_URL ?? "").trim() } = {}) {
+export async function startWorker({ relayUrl = (process.env.MOQ_RELAY_URL ?? "").trim(), vars = {}, secrets: more = {} } = {}) {
   const port = 8000 + Math.floor(Math.random() * 900);
   const base = `http://127.0.0.1:${port}`;
   const [cmd, ...args] = (process.env.WRANGLER || "npx -y wrangler@4").split(" ");
@@ -22,9 +23,11 @@ export async function startWorker({ relayUrl = (process.env.MOQ_RELAY_URL ?? "")
   // can read, as a secret: wrangler hides it and it is never on a command line.
   const secrets = await mkdtemp(join(tmpdir(), "moqqy-meet-"));
   const envFile = join(secrets, "secrets.env");
-  await writeFile(envFile, relayUrl ? `MOQ_RELAY_URL=${relayUrl}\n` : "", { mode: 0o600 });
-  const child = spawn(cmd, [...args, "dev", "--port", String(port), "--ip", "127.0.0.1", "--env-file", envFile], {
-    cwd: EXAMPLE,
+  const lines = Object.entries({ ...more, ...(relayUrl ? { MOQ_RELAY_URL: relayUrl } : {}) }).map(([k, v]) => `${k}=${v}\n`);
+  await writeFile(envFile, lines.join(""), { mode: 0o600 });
+  const varArgs = Object.entries(vars).flatMap(([k, v]) => ["--var", `${k}:${v}`]);
+  const child = spawn(cmd, [...args, "dev", "--port", String(port), "--ip", "127.0.0.1", "--env-file", envFile, ...varArgs], {
+    cwd: ROOT,
     stdio: ["ignore", "pipe", "pipe"],
     env: { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" },
   });

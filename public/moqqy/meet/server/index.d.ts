@@ -1,4 +1,4 @@
-// Types for moqqy-meet/server: the room logic with no I/O of its own, and
+// Types for moqqy meet's server (server/index.js): the room logic with no I/O of its own, and
 // an in-memory server built on it.
 //
 // Copyright the moqqy authors. Licensed under MIT OR Apache-2.0.
@@ -15,8 +15,8 @@ export {
   ChatMessage,
   Metadata,
   MediaRuns,
-} from "./index.js";
-import type { ChatMessage, MediaRuns, Metadata } from "./index.js";
+} from "../index.js";
+import type { ChatMessage, MediaRuns, Metadata } from "../index.js";
 
 export function cleanName(value: unknown): string;
 export function cleanText(value: unknown): string;

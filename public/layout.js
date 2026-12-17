@@ -1,7 +1,7 @@
 // How big the call's video tiles can be.
 //
-// Optional: layout is up to your app. This is the maths moqqy.com/meet uses
-// to size its grid of video tiles, for apps that want the same.
+// The maths moqqy.com/meet uses to size its grid of video tiles (moqqy
+// web/public/meet/fit.js), so both apps lay calls out the same way.
 //
 // Copyright the moqqy authors. Licensed under MIT OR Apache-2.0.
 

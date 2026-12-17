@@ -1,6 +1,6 @@
-// moqqy-meet's server side, for any JavaScript runtime: the room logic with
-// no I/O of its own, and an in-memory server built on it. The Cloudflare
-// Durable Object is in "moqqy-meet/cloudflare".
+// moqqy meet's server side, for any JavaScript runtime: the room logic with
+// no I/O of its own (sans-io), and an in-memory server built on it. The
+// Cloudflare Durable Object is in ./cloudflare.js.
 //
 // Copyright the moqqy authors. Licensed under MIT OR Apache-2.0.
 

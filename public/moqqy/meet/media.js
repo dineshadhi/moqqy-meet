@@ -1,11 +1,10 @@
-// What the Room uses from moqqy's browser client (vendor/moqqy, copied from
-// github.com/dineshadhi/moqqy): the MoQ session, the WebCodecs video and
+// What the Room uses from moqqy's browser client (../index.js): the MoQ session, the WebCodecs video and
 // Opus audio publishers and players, and the playout clock that keeps a
 // person's pictures in step with their sound.
 //
 // Copyright the moqqy authors. Licensed under MIT OR Apache-2.0.
 
-import { AudioPlayer, AudioPublisher, MoqSession, Playout, VideoPlayer, VideoPublisher } from "../vendor/moqqy/index.js";
+import { AudioPlayer, AudioPublisher, MoqSession, Playout, VideoPlayer, VideoPublisher } from "../index.js";
 
 /** The media building blocks. A Room takes a `media` option with any of these replaced. */
 export const defaultMedia = Object.freeze({

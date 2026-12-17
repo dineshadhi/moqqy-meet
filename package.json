@@ -1,52 +1,20 @@
 {
   "name": "moqqy-meet",
   "version": "0.1.0",
-  "description": "Build video calls in the browser on Media over QUIC: rooms, people, camera, microphone and screen tracks, chat, and a room server for Cloudflare Durable Objects or any JavaScript runtime.",
+  "private": true,
+  "description": "Video calls you deploy to your own Cloudflare account and set up with a few settings, built on moqqy's Media over QUIC meet library.",
   "type": "module",
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/dineshadhi/moqqy-meet.git"
   },
-  "keywords": ["moq", "media-over-quic", "webtransport", "webcodecs", "video-conferencing", "video-call", "durable-objects", "cloudflare"],
-  "exports": {
-    ".": {
-      "types": "./types/index.d.ts",
-      "default": "./src/index.js"
-    },
-    "./server": {
-      "types": "./types/server.d.ts",
-      "default": "./src/server/index.js"
-    },
-    "./cloudflare": {
-      "types": "./types/cloudflare.d.ts",
-      "default": "./src/server/cloudflare.js"
-    },
-    "./layout": {
-      "types": "./types/layout.d.ts",
-      "default": "./src/layout.js"
-    },
-    "./package.json": "./package.json"
-  },
-  "types": "./types/index.d.ts",
-  "files": [
-    "src/",
-    "types/*.d.ts",
-    "vendor/",
-    "README.md",
-    "CHANGELOG.md",
-    "LICENSE-MIT",
-    "LICENSE-APACHE",
-    "NOTICE"
-  ],
-  "sideEffects": false,
   "scripts": {
+    "dev": "npx -y wrangler@4 dev",
     "test": "node --test \"test/*.test.js\"",
-    "typecheck": "npx -y -p typescript@5 tsc -p types/test",
     "vendor:check": "node scripts/sync-moqqy.mjs --check",
     "vendor:sync": "node scripts/sync-moqqy.mjs",
-    "example": "cd examples/basic && npx -y wrangler@4 dev",
-    "e2e": "node e2e/example.mjs"
+    "e2e": "node e2e/worker.mjs && node e2e/app.mjs"
   },
   "engines": {
     "node": ">=20"

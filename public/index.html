@@ -3,16 +3,23 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>moqqy-meet example</title>
+    <title>Meet</title>
+    <meta name="description" content="Video calls in the browser over Media over QUIC." />
     <link rel="stylesheet" href="/style.css" />
     <script type="module" src="/app.js"></script>
   </head>
   <body>
     <!-- Start or join a call. -->
     <main id="home" class="view panel">
-      <h1>moqqy-meet example</h1>
-      <p>A small video call app built on the moqqy-meet library.</p>
-      <button id="home-new" class="primary">New call</button>
+      <h1 id="home-title">Meet</h1>
+      <p id="home-tagline">Start a video call and share its link.</p>
+      <div id="home-create">
+        <label for="home-key" id="home-key-label" hidden>Key to start a call</label>
+        <input id="home-key" type="password" autocomplete="off" hidden />
+        <div id="home-turnstile" hidden></div>
+        <button id="home-new" class="primary">New call</button>
+      </div>
+      <p id="home-closed" class="hint" hidden>Starting calls is turned off here. You can still join one with its code.</p>
       <form id="home-join">
         <label for="home-code">Or join with a code</label>
         <div class="row">
@@ -36,7 +43,7 @@
     <!-- The call. -->
     <main id="call" class="view" hidden>
       <section id="stage" aria-label="People in the call"></section>
-      <aside id="chat" aria-label="Chat">
+      <aside id="chat" aria-label="Chat" data-feature="chat">
         <ol id="chat-list"></ol>
         <form id="chat-form">
           <input id="chat-input" placeholder="Message everyone" maxlength="2000" autocomplete="off" />
@@ -46,8 +53,8 @@
         <span id="status"></span>
         <button id="ctl-mic" aria-pressed="false">Mic</button>
         <button id="ctl-cam" aria-pressed="false">Camera</button>
-        <button id="ctl-screen" aria-pressed="false">Share screen</button>
-        <button id="ctl-hand" aria-pressed="false">Raise hand</button>
+        <button id="ctl-screen" aria-pressed="false" data-feature="screen">Share screen</button>
+        <button id="ctl-hand" aria-pressed="false" data-feature="hand">Raise hand</button>
         <button id="ctl-sound" hidden>Turn on sound</button>
         <button id="ctl-leave" class="danger">Leave</button>
       </footer>

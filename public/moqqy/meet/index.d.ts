@@ -1,8 +1,7 @@
-// Types for moqqy-meet: video calls in the browser over Media over QUIC.
+// Types for moqqy meet (/js/moqqy/meet/index.js): video calls in the
+// browser over Media over QUIC.
 //
 // Copyright the moqqy authors. Licensed under MIT OR Apache-2.0.
-
-export { fitTiles, TileGrid, WIDEST, TALLEST_WIDE, TALLEST_UPRIGHT } from "./layout.js";
 
 // --- Events --------------------------------------------------------------
 

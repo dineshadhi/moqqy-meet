@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fitTiles, TALLEST_UPRIGHT, TALLEST_WIDE, WIDEST } from "../src/layout.js";
+import { fitTiles, TALLEST_UPRIGHT, TALLEST_WIDE, WIDEST } from "../public/layout.js";
 
 const ratio = (f) => f.w / f.h;
 

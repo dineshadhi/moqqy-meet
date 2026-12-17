@@ -1,6 +1,6 @@
-// The example app in headless Chrome: two people in one call.
+// moqqy-meet in headless Chrome: two people in one call.
 //
-// Runs examples/basic under `wrangler dev` (the real Worker and room
+// Runs the app under `wrangler dev` (the real Worker and room
 // Durable Object), then:
 //
 //   1. Ada starts a call from the home page and joins it.
@@ -16,7 +16,7 @@
 // Screenshots of each step go to the directory given (default
 // ./e2e-screenshots).
 //
-//   node e2e/example.mjs [screenshot directory]
+//   node e2e/app.mjs [screenshot directory]
 //
 // Optional: CHROME (browser path), WRANGLER, MOQ_RELAY_URL.
 //
@@ -31,7 +31,7 @@ const OUT = resolve(process.argv[2] || "e2e-screenshots");
 const DESKTOP = { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false };
 const PHONE = { width: 390, height: 844, deviceScaleFactor: 2, mobile: true };
 
-const log = (...args) => console.log(`[example ${new Date().toISOString().slice(11, 19)}]`, ...args);
+const log = (...args) => console.log(`[app ${new Date().toISOString().slice(11, 19)}]`, ...args);
 
 await mkdir(OUT, { recursive: true });
 const worker = await startWorker();
@@ -49,11 +49,11 @@ async function openPage(url, size) {
   await page.send("Page.enable");
   await page.send("Emulation.setDeviceMetricsOverride", size);
   await page.send("Page.navigate", { url });
-  await waitFor(`${url} to load`, () => page.eval(() => document.readyState === "complete" && !!window.example).catch(() => false));
+  await waitFor(`${url} to load`, () => page.eval(() => document.readyState === "complete" && !!window.meetApp).catch(() => false));
   return page;
 }
 
-const state = (page) => page.eval(() => window.example.state());
+const state = (page) => page.eval(() => window.meetApp.state());
 const click = (page, id) => page.eval((id) => document.getElementById(id).click(), id);
 const type = (page, id, value) =>
   page.eval(

@@ -39,6 +39,8 @@ button[aria-pressed="true"] { outline: 2px solid var(--accent); }
 label { font-size: 0.9rem; color: var(--muted); }
 
 #call { height: 100%; display: grid; grid-template-columns: 1fr 20rem; grid-template-rows: 1fr auto; }
+#call.no-chat { grid-template-columns: 1fr; }
+#home-create { display: grid; gap: 0.6rem; }
 #stage { position: relative; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 8px; padding: 8px; overflow: hidden; }
 #chat { border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
 #chat-list { list-style: none; margin: 0; padding: 0.75rem; flex: 1; overflow-y: auto; display: grid; gap: 0.4rem; align-content: start; }
@@ -59,6 +61,7 @@ label { font-size: 0.9rem; color: var(--muted); }
 
 @media (max-width: 720px) {
   #call { grid-template-columns: 1fr; grid-template-rows: 1fr 12rem auto; }
+  #call.no-chat { grid-template-rows: 1fr auto; }
   #chat { border-left: 0; border-top: 1px solid var(--line); }
   #status { flex-basis: 100%; text-align: center; margin: 0; }
 }

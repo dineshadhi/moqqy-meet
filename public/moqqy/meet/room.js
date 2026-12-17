@@ -421,7 +421,7 @@ export class Room extends Emitter {
     if (moq.session || moq.starting || this.#leaving) return;
     this.#setMediaState(this.mediaState === "off" ? "connecting" : "reconnecting");
     const attempt = (async () => {
-      const session = await this.media.connect(this.relay, { implementation: "moqqy-meet/0.1" });
+      const session = await this.media.connect(this.relay, { implementation: "moqqy-meet/1" });
       if (this.#leaving) return session.close(0, "left");
       // Your namespace inside the room's, held for the whole session.
       moq.announced = await session.publishNamespace(this.prefix);

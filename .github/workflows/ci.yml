@@ -15,8 +15,8 @@ concurrency:
 
 jobs:
   test:
-    # Unit and integration tests: the client against fakes and the in-memory
-    # server, the room logic, the Durable Object and the Worker routes.
+    # The settings, the Worker routes and the room Durable Object under
+    # Node, with stand-ins for the Workers runtime.
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -30,8 +30,8 @@ jobs:
       - run: npm test
 
   vendor:
-    # vendor/moqqy is moqqy's browser client, unchanged, at the commit in
-    # vendor/moqqy/VENDOR.json.
+    # public/moqqy is moqqy's browser client and meet library, unchanged,
+    # at the commit in public/moqqy/VENDOR.json.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -40,22 +40,10 @@ jobs:
           node-version: 22
       - run: node scripts/sync-moqqy.mjs --upstream
 
-  types:
-    # The TypeScript declarations compile, and fit an app's use of the library.
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - run: npm run typecheck
-      # What `npm publish` would upload (nothing is published here).
-      - run: npm pack --dry-run
-
   worker:
-    # The example Worker under wrangler dev, with the real room Durable
-    # Object, joined by Room clients from Node; and the Worker bundles for
-    # deploying (dry run: nothing is deployed).
+    # The Worker under wrangler dev, with the real room Durable Object and a
+    # deployment's settings, joined by Room clients from Node; and the
+    # Worker bundles for deploying (dry run: nothing is deployed).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -64,10 +52,9 @@ jobs:
           node-version: 22
       - run: node e2e/worker.mjs
       - run: npx -y wrangler@4 deploy --dry-run --outdir dist
-        working-directory: examples/basic
 
   browser:
-    # The example app in headless Chrome: two people in one call. With the
+    # The app in headless Chrome: two people in one call. With the
     # MOQ_RELAY_URL secret set (a draft-18 relay URL with its token), media
     # over MoQ is checked too; without it, chat and presence only.
     runs-on: ubuntu-latest
@@ -76,12 +63,12 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: node e2e/example.mjs e2e-screenshots
+      - run: node e2e/app.mjs e2e-screenshots
         env:
           MOQ_RELAY_URL: ${{ secrets.MOQ_RELAY_URL }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: example-screenshots
+          name: app-screenshots
           path: e2e-screenshots/
           retention-days: 14

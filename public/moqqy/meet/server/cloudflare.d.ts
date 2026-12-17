@@ -1,10 +1,10 @@
-// Types for moqqy-meet/cloudflare: rooms as Durable Objects, and the
+// Types for moqqy meet on Cloudflare (server/cloudflare.js): rooms as Durable Objects, and the
 // Worker's routes.
 //
 // Copyright the moqqy authors. Licensed under MIT OR Apache-2.0.
 
-import type { Metadata } from "./index.js";
-import type { RoomOptions } from "./server.js";
+import type { Metadata } from "../index.js";
+import type { RoomOptions } from "./index.js";
 
 // Structural stand-ins for the Workers types, so this file needs no
 // @cloudflare/workers-types; the real ones fit.
@@ -30,8 +30,8 @@ export interface MeetRoomClass {
   };
 }
 
-/** Makes a room Durable Object class with these options. */
-export function createMeetRoom(options?: RoomOptions): MeetRoomClass;
+/** Makes a room Durable Object class with these options, or options read from env. */
+export function createMeetRoom<Env = any>(options?: RoomOptions | ((env: Env) => RoomOptions)): MeetRoomClass;
 /** The room Durable Object with the default options. */
 export const MeetRoom: MeetRoomClass;
 
