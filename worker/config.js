@@ -15,9 +15,12 @@ export const CREATE_MODES = ["open", "key", "turnstile"];
 /** The Turnstile action a create check must carry, so a token made for another form does not count. */
 export const TURNSTILE_ACTION = "create-meeting";
 
-const DEFAULT_TITLE = "Meet";
+const DEFAULT_TITLE = "Moqqy Meet";
 const DEFAULT_ACCENT = "#1768ee";
 const DEFAULT_PREFIX = "moqqy/meet";
+
+/** Cloudflare's draft-18 MoQ relay, used when MOQ_RELAY_URL is only a token. */
+export const CLOUDFLARE_RELAY = "https://draft-18.cloudflare.mediaoverquic.com";
 const MAX_TITLE = 60;
 
 /** A wrangler var, trimmed; "" when unset. Vars may be strings, numbers or booleans. */
@@ -72,6 +75,28 @@ function createMode(env) {
   return "closed";
 }
 
+/**
+ * The relay URL people are handed when they join, from MOQ_RELAY_URL, or
+ * null. It takes either the whole URL with its token, like
+ * https://draft-18.cloudflare.mediaoverquic.com/<token>, or the token alone,
+ * which is put on Cloudflare's draft-18 relay. Quotes and spaces around it
+ * are dropped. A placeholder left in from .dev.vars.example (anything with
+ * < or >) or a value that is neither counts as unset, so the page offers chat
+ * only instead of failing to connect.
+ */
+export function relayUrl(env = {}) {
+  const v = text(env.MOQ_RELAY_URL).replace(/^["']+|["']+$/g, "").trim();
+  if (!v || /[<>\s]/.test(v)) return null;
+  if (/^[A-Za-z0-9._~-]+$/.test(v)) return `${CLOUDFLARE_RELAY}/${v}`;
+  try {
+    const url = new URL(v);
+    if (url.protocol !== "https:" || url.username || url.password) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 /** The deployment's settings, from env. Never throws. */
 export function readConfig(env = {}) {
   const title = text(env.MEET_TITLE).slice(0, MAX_TITLE) || DEFAULT_TITLE;
@@ -83,7 +108,7 @@ export function readConfig(env = {}) {
     turnstileSiteKey: text(env.TURNSTILE_SITE_KEY),
     maxParticipants: count(env.MEET_MAX_PARTICIPANTS, 0),
     namespacePrefix: prefix(env.MEET_NAMESPACE_PREFIX),
-    relay: !!text(env.MOQ_RELAY_URL),
+    relay: relayUrl(env) !== null,
   };
 }
 

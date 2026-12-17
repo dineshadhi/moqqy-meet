@@ -4,7 +4,7 @@
 // Copyright the moqqy authors. Licensed under MIT OR Apache-2.0.
 
 import { createMeetHandler, createMeetRoom, verifyTurnstile } from "../public/moqqy/meet/server/cloudflare.js";
-import { mayCreate, publicConfig, readConfig, roomOptions } from "./config.js";
+import { mayCreate, publicConfig, readConfig, relayUrl, roomOptions } from "./config.js";
 
 /** One Durable Object per call, with the limits from the Worker's variables. */
 export const MeetRoom = createMeetRoom(roomOptions);
@@ -12,8 +12,9 @@ export const MeetRoom = createMeetRoom(roomOptions);
 const meet = createMeetHandler({
   // Each person is handed this relay URL when they join. Anyone in a call
   // can read it from their browser, so use a token you are happy to share
-  // with the people in your calls.
-  relayUrl: (env) => env.MOQ_RELAY_URL || null,
+  // with the people in your calls. MOQ_RELAY_URL may be the whole URL or
+  // only a token on Cloudflare's relay.
+  relayUrl,
   authorizeCreate: (request, env) => mayCreate(request, env, verifyTurnstile),
 });
 

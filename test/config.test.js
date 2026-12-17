@@ -3,14 +3,14 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FEATURES, TURNSTILE_ACTION, mayCreate, publicConfig, readConfig, roomOptions, sameSecret } from "../worker/config.js";
+import { CLOUDFLARE_RELAY, FEATURES, TURNSTILE_ACTION, mayCreate, publicConfig, readConfig, relayUrl, roomOptions, sameSecret } from "../worker/config.js";
 
 const post = (body, headers = {}) =>
   new Request("https://meet.example/api/meet", { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
 
-test("with nothing set, a deployment is an open Meet with every feature", () => {
+test("with nothing set, a deployment is an open Moqqy Meet with every feature", () => {
   assert.deepEqual(readConfig({}), {
-    title: "Meet",
+    title: "Moqqy Meet",
     accent: "#1768ee",
     features: [...FEATURES],
     create: "open",
@@ -110,4 +110,28 @@ test("sameSecret compares whole strings", () => {
   assert.equal(sameSecret("abc", "abcd"), false);
   assert.equal(sameSecret("", ""), true);
   assert.equal(sameSecret("ünï", "ünï"), true);
+});
+
+test("MOQ_RELAY_URL takes the whole relay URL or only its token", () => {
+  assert.equal(CLOUDFLARE_RELAY, "https://draft-18.cloudflare.mediaoverquic.com");
+  assert.equal(relayUrl({ MOQ_RELAY_URL: "https://draft-18.cloudflare.mediaoverquic.com/abc123" }), "https://draft-18.cloudflare.mediaoverquic.com/abc123");
+  assert.equal(relayUrl({ MOQ_RELAY_URL: "  abc-123_X.y~z \n" }), "https://draft-18.cloudflare.mediaoverquic.com/abc-123_X.y~z", "a bare token goes on Cloudflare's draft-18 relay");
+  assert.equal(relayUrl({ MOQ_RELAY_URL: '"https://relay.example/t"' }), "https://relay.example/t", "quotes pasted around it are dropped");
+  assert.equal(readConfig({ MOQ_RELAY_URL: "abc123" }).relay, true);
+});
+
+test("a relay value that cannot work counts as no relay", () => {
+  for (const value of [
+    undefined,
+    "",
+    "   ",
+    "https://draft-18.cloudflare.mediaoverquic.com/<relay-token>", // the .dev.vars.example placeholder
+    "http://relay.example/t", // WebTransport needs https
+    "https://user:pass@relay.example/t",
+    "two words",
+    '{"token":"abc"}',
+  ]) {
+    assert.equal(relayUrl({ MOQ_RELAY_URL: value }), null, String(value));
+    assert.equal(readConfig({ MOQ_RELAY_URL: value }).relay, false, String(value));
+  }
 });

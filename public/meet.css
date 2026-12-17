@@ -24,6 +24,8 @@
 
 .meet-status { min-height: 1.4em; margin: 0.9rem 0 0; font-size: 0.9rem; color: var(--text-2); }
 .meet-status.error { color: var(--red); }
+.home-powered { margin: 0.4rem 0 0; font-size: 0.86rem; color: var(--text-3); }
+.home-powered a { color: var(--text-2); }
 
 .button.big { height: 52px; padding: 0 1.4rem; font-size: 1rem; border-radius: 13px; }
 
@@ -526,6 +528,8 @@ button.toast { cursor: pointer; }
 /* ------------------------------------------------------------------ */
 
 .meet-library .section-head code, .steps code { font-size: 0.9em; }
+.deploy-steps { max-width: 46rem; }
+.deploy-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2.2rem; }
 .library-code { display: grid; gap: 1.25rem; min-width: 0; }
 .library-points {
   list-style: none; margin: 0 0 clamp(2.5rem, 6vw, 4rem); padding: 0;
