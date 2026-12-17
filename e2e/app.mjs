@@ -105,6 +105,12 @@ try {
     const s = await state(ada);
     return s.view === "call" && s.connected && s.self?.cam ? s : null;
   }, 60_000);
+  const selfParent = () => ada.eval(() => document.querySelector('.tile[data-key="self"]').parentElement.id);
+  const toggleSelf = () => ada.eval(() => document.querySelector('.tile[data-key="self"] .tile-pin').click());
+  await toggleSelf();
+  await waitFor("local video fills the stage", async () => await selfParent() === "spot");
+  await toggleSelf();
+  await waitFor("local video returns to its corner", async () => await selfParent() === "self-view");
   const code = adaIn.code;
   log(`call ${code}; Ada is ${adaIn.self.id}`);
   if (!/^[a-hjkmnp-z]{3}-[a-hjkmnp-z]{3}-[a-hjkmnp-z]{3}$/.test(code)) throw new Error(`odd code ${code}`);

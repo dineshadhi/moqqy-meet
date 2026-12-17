@@ -715,9 +715,8 @@ function makeTile(key, media, { screen = false } = {}) {
   spinner.setAttribute("aria-hidden", "true");
   waiting.append(spinner, el("span", "tile-waiting-text"));
   tile.append(media, avatar, label, hand, waiting);
-  // Your own tiles sit in the corner; everyone else's can be maximised to
-  // fill the call, and taken full screen where the browser allows it.
-  if (key !== "self" && key !== "screen-self") {
+  // Camera tiles can move between their normal position and the stage.
+  if (key !== "screen-self") {
     const actions = el("div", "tile-actions");
     const pin = el("button", "tile-pin");
     pin.type = "button";
@@ -833,18 +832,21 @@ function allTiles() {
 function layout() {
   if (view !== "call") return;
   const corner = $("self-view");
-  const own = [selfScreenTile, selfTile].filter(Boolean);
+  const { screens, people } = allTiles();
+  const tiles = [...screens, ...people];
+  const pinnedSelf = call.pinned === "self" ? selfTile : null;
+  let spotTile = pinnedSelf ?? tiles.find((t) => t.dataset.key === call.pinned) ?? null;
+  if (!spotTile && call.pinned) call.pinned = null;
+  spotTile ??= screens[0] ?? null;
+  if (!pinnedSelf && spotTile && tiles.length === 1 && !spotTile.classList.contains("screen")) spotTile = null;
+  const own = [selfScreenTile, selfTile].filter((t) => t && t !== spotTile);
+  // Restore the local tile before replacing the stage contents.
   own.forEach((t, i) => {
     if (corner.children[i] !== t) corner.insertBefore(t, corner.children[i] ?? null);
   });
+  corner.hidden = !own.length;
   corner.classList.toggle("sharing", !!selfScreenTile);
-  const { screens, people } = allTiles();
-  const tiles = [...screens, ...people];
-  let spotTile = tiles.find((t) => t.dataset.key === call.pinned) ?? null;
-  if (!spotTile && call.pinned) call.pinned = null;
-  spotTile ??= screens[0] ?? null;
-  if (spotTile && tiles.length === 1 && !spotTile.classList.contains("screen")) spotTile = null;
-  $("stage-empty").hidden = tiles.length > 0;
+  $("stage-empty").hidden = tiles.length > 0 || !!spotTile;
   const stage = $("stage");
   const spot = $("spot");
   const grid = $("grid");
@@ -859,6 +861,7 @@ function layout() {
   });
   while (grid.children.length > rest.length) grid.lastElementChild.remove();
   grid.dataset.count = String(rest.length);
+  if (selfTile) syncPinButton(selfTile);
   for (const t of tiles) syncPinButton(t);
   sizeGrid();
 }

@@ -591,3 +591,11 @@ button.toast { cursor: pointer; }
 /* Round avatars in tall tiles, and the meeting code on one line on phones. */
 .tile .avatar { height: auto; aspect-ratio: 1; }
 .code-pill { white-space: nowrap; flex-shrink: 0; }
+
+
+/* Keep local tile actions separate from the preview visibility toggle. */
+.self-view > .self .tile-actions { left: 6px; right: auto; top: 6px; gap: 4px; }
+.self-view > .self .tile-actions button { width: 26px; height: 26px; }
+.self-view > .self .tile-pin { opacity: 1; }
+.call-stage.presenting .grid[data-count="0"] { display: none; }
+.spot > .self video, .tile.self:fullscreen video { object-fit: contain; }
