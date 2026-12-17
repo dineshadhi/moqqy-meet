@@ -93,7 +93,9 @@ new Room(options: RoomOptions)
 | `prefix` | Your own media namespace, like `moqqy/meet/kfr-tmb-wad/<id>`. |
 | `relay` | The MoQ relay URL the server gave, or `null` when the call is chat only. |
 | `connectionState` | `idle`, `connecting`, `connected`, `reconnecting` or `disconnected`. |
-| `mediaState` | The relay connection: `off`, `connecting`, `connected`, `reconnecting` or `unsupported`. |
+| `mediaState` | The relay connection: `off`, `connecting`, `connected`, `reconnecting`, `failed` or `unsupported`. `failed` means the relay can't be reached from this network (often QUIC or UDP 443 is blocked); the Room keeps retrying. |
+| `mediaFailures` | Relay connection attempts that failed in a row. |
+| `mediaError` | The last relay connection error, or `null` once connected. |
 | `mediaSupported` | Whether this browser can send and receive media. |
 | `audioBlocked` | Whether the browser is holding back sound until a click. |
 
@@ -122,7 +124,7 @@ soon as the call connects.
 | `disconnected` | `reason` | The call ended for good. See [end reasons](#errors-and-end-reasons). |
 | `participantJoined` | `participant` | Someone joined. |
 | `participantLeft` | `participant` | Someone left. |
-| `participantUpdated` | `participant, changed` | Their name, metadata, hand, camera, microphone or published tracks changed. `changed` lists the fields. |
+| `participantUpdated` | `participant, changed` | Their name, metadata, hand, camera, microphone, published tracks, relay state (`mediaState`) or away mark (`isAway`) changed. `changed` lists the fields. |
 | `trackPublished` | `track, participant` | They started publishing a track and the Room is subscribing. |
 | `trackStarted` | `track, participant` | The first picture or sound arrived. |
 | `trackUnpublished` | `track, participant` | They stopped publishing it. |
@@ -144,6 +146,8 @@ Every participant has:
 | `isMicrophoneEnabled`, `isCameraEnabled`, `isScreenShareEnabled` | What they send. |
 | `joinedAt` | When they joined, in milliseconds since 1970. |
 | `media` | Their published tracks: `{ audio?, video?, screen? }`, each the track's run number. |
+| `mediaState` | Their own relay connection, as they report it (`null` from older clients). Anything but `connected` means you may not see or hear them. |
+| `isAway` | Their connection to the room dropped and they may come back. They are removed if they don't return within the leave grace. |
 
 and an `updated` event with the list of fields that changed.
 
@@ -308,7 +312,7 @@ Makes the Durable Object class. `options` can be a function of `env`.
 | --- | --- | --- |
 | `maxParticipants` | 0 | People at once; 0 for no limit. |
 | `namespacePrefix` | `moqqy/meet` | Media namespaces start with this, then the room id, then each person's id. |
-| `leaveGraceMs` | 15 s | How long before a leave shows in the chat. |
+| `leaveGraceMs` | 15 s | How long someone whose connection dropped stays listed as away, and how long before a leave shows in the chat. |
 | `chatKeptMs` | 24 h | Chat is cleared this long after the last person leaves. |
 | `roomKeptMs` | 30 days | A room nobody joins for this long is deleted. |
 

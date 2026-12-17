@@ -81,6 +81,8 @@ The rest of this file is about deploying the example app.
   or sound. Any relay that speaks MoQ draft-18 works too.
 - **People on Chrome or Edge** to send and receive video and sound
   (WebTransport and WebCodecs). Other browsers can join for chat.
+- **Networks that let QUIC through** (UDP port 443). Some office networks
+  and VPNs block it; the joining page warns when the relay can't be reached.
 
 ## Deploy your own
 
@@ -238,7 +240,7 @@ This runs the Worker and the real Durable Object under `wrangler dev` at
 
 | Path | What it is |
 | --- | --- |
-| `public/` | The example app's page: `index.html`, `app.js` (home, joining, the call, chat), `layout.js` (sizes the video tiles), `menu.js` (the header's menu and copy buttons), `styles.css` and `meet.css` (moqqy.com's look), `favicon.svg` (moqqy's logo) |
+| `public/` | The example app's page: `index.html`, `app.js` (home, joining, the call, chat), `layout.js` (sizes the video tiles), `menu.js` (the header's menu and copy buttons), `relay-check.js` (tests the relay's QUIC handshake on the joining page), `styles.css` and `meet.css` (moqqy.com's look), `favicon.svg` (moqqy's logo) |
 | `public/moqqy/` | The library: moqqy's browser client and meet library, copied unchanged from moqqy at the commit in `VENDOR.json` |
 | `docs/api.md` | The library's API reference |
 | `worker/index.js` | The Worker: `/api/config`, the call routes at `/api/meet`, and the page for every other path |

@@ -104,6 +104,12 @@
       <p class="eyebrow-sm" id="setup-eyebrow">Meeting</p>
       <h1 id="setup-title">Ready to join?</h1>
       <p class="setup-who" id="setup-who"></p>
+      <div id="setup-relay" class="relay-warning" role="alert" hidden>
+        <strong>Video can't get through on this network</strong>
+        <p>We couldn't reach the call's video server. Calls need QUIC (UDP port 443), which some Wi-Fi, office and VPN networks block. You can still join and chat, but others may not see or hear you.</p>
+        <p>Try mobile data or another Wi-Fi, or turn off your VPN.</p>
+        <button id="setup-relay-retry" class="button small" type="button">Check again</button>
+      </div>
       <form id="setup-form" class="fields" autocomplete="off">
         <label class="field"><span>Your name</span>
           <input id="setup-name" maxlength="60" autocomplete="nickname" placeholder="How others will see you" required>

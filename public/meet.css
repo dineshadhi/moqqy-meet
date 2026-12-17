@@ -125,6 +125,20 @@
 .setup-who { min-height: 1.5em; margin: 0 0 1.5rem; color: var(--text-2); }
 .setup-side .button.big { width: 100%; margin-top: 0.35rem; }
 .setup-note { margin: 0.6rem 0 0; font-size: 0.86rem; color: var(--text-3); }
+/* The relay check before joining failed: hard to miss on purpose. */
+.relay-warning {
+  margin: 0 0 1.1rem; padding: 1rem 1.1rem 1.1rem 3.1rem; position: relative;
+  border: 2px solid var(--red); border-radius: 14px;
+  background: color-mix(in srgb, var(--red) 14%, var(--surface)); color: var(--text);
+}
+.relay-warning::before {
+  content: "!"; position: absolute; left: 1rem; top: 1rem;
+  display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%;
+  font-weight: 800; color: #fff; background: var(--red);
+}
+.relay-warning strong { display: block; font-size: 1.08rem; margin-bottom: 0.35rem; }
+.relay-warning p { margin: 0 0 0.5rem; font-size: 0.9rem; color: var(--text-2); }
+.relay-warning .button { margin-top: 0.25rem; }
 .setup-note:empty { display: none; }
 
 /* ------------------------------------------------------------------ */
@@ -175,6 +189,14 @@ body.in-call .meet-main { min-height: 0; }
   color: var(--text);
 }
 .call-banner[data-state="recovering"] { --status-color: var(--amber); }
+/* Nobody can see or hear you: big and red until it is fixed. */
+.call-banner[data-state="failed"] {
+  --status-color: var(--red);
+  padding: 0.9rem 1.1rem; border-width: 2px;
+  background: color-mix(in srgb, var(--red) 16%, var(--surface));
+}
+.call-banner[data-state="failed"] #connection-title { font-size: 1.05rem; }
+.call-banner[data-state="failed"] #connection-detail { color: var(--text); }
 .call-banner[data-state="connected"] {
   --status-color: #83d9aa;
   align-self: flex-start; padding: 0.3rem 0.7rem;
@@ -280,6 +302,13 @@ body.in-call .meet-main { min-height: 0; }
   border-radius: 50%; animation: tile-spin 0.8s linear infinite;
 }
 @keyframes tile-spin { to { transform: rotate(360deg); } }
+/* Someone others cannot see or hear right now. */
+.tile[data-key][data-peer="away"], .tile[data-key][data-peer="connecting"] { box-shadow: 0 0 0 2px var(--amber); }
+.tile[data-key][data-peer="failed"] { box-shadow: 0 0 0 2px var(--red); }
+.tile[data-peer="failed"] .tile-waiting { background: color-mix(in srgb, var(--red) 30%, rgb(5 7 11 / 0.85)); font-weight: 600; }
+.tile[data-peer="failed"] .tile-spinner { display: none; }
+.person-note { display: block; font-size: 0.78rem; font-weight: 500; color: var(--amber); }
+.person-note.failed { color: var(--red); }
 @media (prefers-reduced-motion: reduce) {
   .tile-spinner { animation: none; }
 }
