@@ -4,6 +4,11 @@
 
 The first version: a video call app to deploy on Cloudflare.
 
+- Update the vendored moqqy library to `6a1c1df30410`: fixes device cancellation
+  during joining/leaving and replacement, microphone device selection, failed
+  media startup cleanup, interrupted subscriptions, and concurrent room joins
+  and chat writes. Includes the updated incremental stream reader.
+
 - Start a call, share its link or code, join with a name: camera, microphone, screen sharing, raised hands and chat, with media over MoQ through a relay.
 - Settings from Worker variables and secrets: title, button colour, which features are on, who may start a call (anyone, a key, or a Turnstile check), the most people in a call, and the relay namespace.
 - Built on moqqy's meet library (`public/moqqy/meet/`), copied from moqqy and checked against it in CI.
