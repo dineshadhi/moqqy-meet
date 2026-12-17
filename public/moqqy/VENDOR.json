@@ -1,6 +1,6 @@
 {
   "repository": "dineshadhi/moqqy",
-  "commit": "33c0f2b44dc55680580d491cf673ef512b557575",
+  "commit": "29556038b7ae005e332e0902c4b249c1646fb589",
   "path": "web/src",
   "files": {
     "audio.js": "3e0a344a9c4e4b1b991e0647e20214745e28f25dbb99bb8df48fe1ed0cb241f7",
@@ -24,7 +24,7 @@
     "meet/server/index.d.ts": "6f112b08960751ad8c94a539cbf7b015b546641152ad33d36ddfc3d977e5a9a6",
     "meet/server/index.js": "5c0dd3b7178cfdec144a322ce3895fb42c9c54182f450452f2cd053796810366",
     "meet/server/memory.js": "54e40450689aec54b0ca27ff282b0df2806ce691e2f08124a18417039ab139be",
-    "meet/signaling.js": "278cb03ddb56bfde5710f3eee508c5fe2f31a9817efd8e2358ec00885770f8cd",
+    "meet/signaling.js": "23fba4b239dd90b507f6be1ce6d95f2fbb48dcec4f967abb910946293fdbbe6f",
     "meet/tracks.js": "39645182b6113ed708ff9902f06dcdd09d42347dcc41654fed40dca672d5d1a6",
     "session.d.ts": "b22b97452b0388f0d22402d3915de5dba406b7f132f6ce9fc87b254b66f75e79",
     "session.js": "d2578c4d3f80b07d78ff8d328f692e0ce0b5e3a26409ed652019f23b3dd8daa5",
