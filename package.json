@@ -11,7 +11,7 @@
   },
   "scripts": {
     "dev": "npx -y wrangler@4 dev",
-    "test": "node --test \"test/*.test.js\"",
+    "test": "node --test",
     "vendor:check": "node scripts/sync-moqqy.mjs --check",
     "vendor:sync": "node scripts/sync-moqqy.mjs",
     "e2e": "node e2e/worker.mjs && node e2e/app.mjs"
