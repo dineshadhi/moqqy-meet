@@ -172,6 +172,39 @@ try {
     await screenshot(bob, "4-call-phone-media");
   }
 
+  // Switch one participant offline and back online without rejoining. This
+  // exercises browser events and signaling; CI with a relay also verifies
+  // that a new media run replaces the old connection and frames keep flowing.
+  const beforeNetwork = await state(ada);
+  await ada.send("Network.enable");
+  try {
+    await ada.send("Network.emulateNetworkConditions", {offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1, connectionType: "none"});
+    await waitFor("Ada's browser to observe offline", () => ada.eval(() => !navigator.onLine));
+    await sleep(1000);
+  } finally {
+    await ada.send("Network.emulateNetworkConditions", {offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1, connectionType: "cellular4g"});
+  }
+  await waitFor("Ada to recover after the network switch", async () => {
+    const s = await state(ada);
+    return s.connected && s.peers.length === 1 && s.self.id === beforeNetwork.self.id;
+  }, 60_000);
+  await type(ada, "chat-input", "Back after switching networks");
+  await ada.eval(() => document.getElementById("chat-form").requestSubmit());
+  await waitFor("Bob receives chat after the network switch", async () => (await state(bob)).chat.some(m => m.text === "Back after switching networks"));
+  if (MEDIA) {
+    await waitFor("Ada republishes on a new media connection", async () => {
+      const s = await state(ada);
+      return s.mediaState === "connected" && s.self.media?.video > beforeNetwork.self.media.video;
+    }, 60_000);
+    await sleep(1000);
+    const last = await peer(bob, "Ada Lovelace");
+    await waitFor("video and audio keep arriving after the switch", async () => {
+      const incoming = await peer(bob, "Ada Lovelace");
+      return incoming?.video?.frames > (last?.video?.frames ?? 0) + 5 && incoming?.audio?.played > (last?.audio?.played ?? 0) + 3;
+    }, 60_000);
+  }
+  log("network switch recovered with the same participant id");
+
   // Ada's camera off, then her microphone.
   const firstRun = (await state(ada)).self.media?.video;
   await click(ada, "ctl-cam");
