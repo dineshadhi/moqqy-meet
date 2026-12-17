@@ -570,6 +570,7 @@ async function joinCall(name) {
       forbidden: ["You can't join this meeting", "The meeting's server turned you away."],
       removed: ["You were removed", "Someone took you out of the meeting."],
       full: ["This meeting is full", "Try again when someone leaves.", true],
+      replaced: ["You joined again somewhere else", "This meeting is open on another connection now.", true],
       unreachable: ["Couldn't stay connected", "The connection to the meeting kept dropping. Check your network and rejoin.", true],
     }[reason] ?? ["The meeting ended", "", true];
     stopEverything();
