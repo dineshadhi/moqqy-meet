@@ -8,8 +8,8 @@ hands and chat.
 Pictures and sound go over [Media over QUIC](https://datatracker.ietf.org/wg/moq/about/)
 through a relay, never through your Worker. moqqy-meet is built on
 [moqqy](https://github.com/dineshadhi/moqqy)'s meet library, the same code
-behind [moqqy.com/meet](https://moqqy.com/meet). This repository is the app
-around it: the page, the Worker and the settings. To build your own call app
+behind [meet.moqqy.com](https://meet.moqqy.com), which is this app. This
+repository is the app around it: the page, the Worker and the settings. To build your own call app
 from the library instead, see
 [the meet library](https://github.com/dineshadhi/moqqy/tree/main/web#the-meet-library)
 in moqqy.
@@ -45,6 +45,32 @@ the Worker's **Settings > Variables and Secrets**.
 
 Out of the box anyone who can open the page can start a call. Pick who may
 start one (below) before you share the address widely.
+
+### Deploy from GitHub Actions
+
+`.github/workflows/deploy.yml` deploys every push to `main` that changes the
+app, the way [meet.moqqy.com](https://meet.moqqy.com) is deployed from this
+repository. Pull requests get a dry run. To use it in your own copy:
+
+1. Add the repository secrets `CLOUDFLARE_API_TOKEN` (an API token with
+   **Workers Scripts: Edit** on the account and **Workers Routes: Edit** on
+   your domain's zone) and `CLOUDFLARE_ACCOUNT_ID`.
+2. Add the repository variable `MEET_DOMAIN`, such as `meet.example.com`.
+   Cloudflare creates its DNS record and certificate on the first deploy, as
+   long as the zone is in the same account and has no record of that name
+   yet. Without it the app is served at its `*.workers.dev` address.
+3. Add the secrets the app needs (`MOQ_RELAY_URL`, and `TURNSTILE_SECRET_KEY`
+   or `MEET_CREATE_KEY`) as repository secrets too. Each deploy uploads the
+   ones that are set as Worker secrets; ones that are not set keep their
+   value in Cloudflare.
+4. Set any setting below as a repository variable of the same name. It
+   replaces the value in `wrangler.jsonc` for these deploys.
+
+Deploys from the workflow need a Turnstile check to start a call unless the
+`MEET_CREATE` variable says otherwise, so a deploy never opens your relay to
+anyone by accident. Because each deploy sets every variable, change settings
+in GitHub, not in the Cloudflare dashboard. Run the same deploy yourself with
+`node scripts/deploy.mjs` (`--dry-run` to bundle only).
 
 ## Settings
 
@@ -119,6 +145,8 @@ This runs the Worker and the real Durable Object under `wrangler dev` at
 | `e2e/worker.mjs` | The Worker under `wrangler dev` with a deployment's settings, joined by Room clients from Node |
 | `e2e/app.mjs` | Two people in one call in headless Chrome; with `MOQ_RELAY_URL` set, video and sound over MoQ both ways |
 | `scripts/sync-moqqy.mjs` | Copies moqqy's client into `public/moqqy` and checks it is unchanged |
+| `scripts/deploy.mjs` | Deploys with the settings and secrets from the environment, then checks the address answers |
+| `.github/workflows/` | `ci.yml` runs every test; `deploy.yml` deploys `main` to meet.moqqy.com |
 
 The page is plain JavaScript modules served as they are: no build step and
 no packages. The Worker only needs Wrangler to deploy.

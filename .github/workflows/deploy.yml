@@ -1,0 +1,101 @@
+name: Deploy
+
+# Deploys the app to Cloudflare on every push to main that changes it, the
+# same way moqqy.com deploys from the moqqy repository. In dineshadhi/moqqy-meet
+# it serves meet.moqqy.com; the Worker claims that address as a custom domain,
+# so Cloudflare creates its DNS record and certificate on the first deploy.
+#
+# Repository secrets (Settings > Secrets and variables > Actions > Secrets):
+#   CLOUDFLARE_API_TOKEN   an account API token with Workers Scripts: Edit on
+#                          the account and Workers Routes: Edit on the zone
+#                          (moqqy.com). Without it and the account ID, nothing
+#                          is deployed.
+#   CLOUDFLARE_ACCOUNT_ID  the Cloudflare account that holds the zone
+#   MOQ_RELAY_URL          optional: the relay URL with its token. Uploaded as
+#   TURNSTILE_SECRET_KEY   Worker secrets with each deploy; unset ones keep
+#   MEET_CREATE_KEY        whatever the Worker already has.
+#
+# Repository variables (same page, Variables tab), all optional:
+#   MEET_DOMAIN            the address to serve on; meet.moqqy.com here by default
+#   MEET_TITLE, MEET_ACCENT, MEET_FEATURES, MEET_CREATE, TURNSTILE_SITE_KEY,
+#   MEET_MAX_PARTICIPANTS, MEET_NAMESPACE_PREFIX
+#                          the settings in README.md. MEET_CREATE defaults to
+#                          "turnstile" for these deploys.
+#
+# Pull requests that touch the app get a dry run, which needs no secrets.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "public/**"
+      - "worker/**"
+      - "wrangler.jsonc"
+      - "scripts/deploy.mjs"
+      - ".github/workflows/deploy.yml"
+  pull_request:
+    paths:
+      - "public/**"
+      - "worker/**"
+      - "wrangler.jsonc"
+      - "scripts/deploy.mjs"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.event_name == 'pull_request' && github.ref || 'production' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  MEET_DOMAIN: ${{ vars.MEET_DOMAIN || (github.repository == 'dineshadhi/moqqy-meet' && 'meet.moqqy.com' || '') }}
+  MEET_TITLE: ${{ vars.MEET_TITLE }}
+  MEET_ACCENT: ${{ vars.MEET_ACCENT }}
+  MEET_FEATURES: ${{ vars.MEET_FEATURES }}
+  MEET_CREATE: ${{ vars.MEET_CREATE }}
+  TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+  MEET_MAX_PARTICIPANTS: ${{ vars.MEET_MAX_PARTICIPANTS }}
+  MEET_NAMESPACE_PREFIX: ${{ vars.MEET_NAMESPACE_PREFIX }}
+
+jobs:
+  check:
+    name: Test and dry run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm test
+      - name: Bundle the Worker with this deployment's settings, without deploying
+        run: node scripts/deploy.mjs --dry-run
+
+  deploy:
+    name: Deploy
+    needs: check
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      HAS_SECRETS: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+    steps:
+      - name: Check the Cloudflare secrets
+        if: env.HAS_SECRETS != 'true'
+        run: |
+          echo "::warning::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not both set, so nothing was deployed. See README.md."
+      - uses: actions/checkout@v7
+        if: env.HAS_SECRETS == 'true'
+      - uses: actions/setup-node@v7
+        if: env.HAS_SECRETS == 'true'
+        with:
+          node-version: 22
+      - name: Deploy the Worker
+        if: env.HAS_SECRETS == 'true'
+        run: node scripts/deploy.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MOQ_RELAY_URL: ${{ secrets.MOQ_RELAY_URL }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+          MEET_CREATE_KEY: ${{ secrets.MEET_CREATE_KEY }}

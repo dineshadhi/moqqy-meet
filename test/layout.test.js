@@ -1,4 +1,4 @@
-// The tile layout maths, from moqqy.com/meet (moqqy site/test/fit.test.js).
+// The tile layout maths, from moqqy's old Meet page tests (site/test/fit.test.js).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

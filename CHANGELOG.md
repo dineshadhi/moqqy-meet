@@ -7,4 +7,5 @@ The first version: a video call app to deploy on Cloudflare.
 - Start a call, share its link or code, join with a name: camera, microphone, screen sharing, raised hands and chat, with media over MoQ through a relay.
 - Settings from Worker variables and secrets: title, button colour, which features are on, who may start a call (anyone, a key, or a Turnstile check), the most people in a call, and the relay namespace.
 - Built on moqqy's meet library (`public/moqqy/meet/`), copied from moqqy and checked against it in CI.
+- Deploys from GitHub Actions on every push to main, with settings from repository variables and secrets; this repository serves meet.moqqy.com.
 - Tests: the settings and the Worker under Node, the Worker and Durable Object under `wrangler dev`, and two people in a call in headless Chrome.
