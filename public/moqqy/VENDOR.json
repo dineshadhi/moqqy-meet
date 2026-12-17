@@ -1,6 +1,6 @@
 {
   "repository": "dineshadhi/moqqy",
-  "commit": "9ba439e114b410e83e7d61025f8d66653f47a973",
+  "commit": "cc2ec6e36ad915979f2644012332593375d9a872",
   "path": "web/src",
   "files": {
     "audio.js": "3e0a344a9c4e4b1b991e0647e20214745e28f25dbb99bb8df48fe1ed0cb241f7",
@@ -17,7 +17,7 @@
     "meet/media.js": "3bf52451ee7336b014d5e4f3edd06338a8a94185c1421f10c1213b14d8045215",
     "meet/participant.js": "c4bbd842dda0336801f8aacf55bdd0d69848cfadbbbc0f150590520129ac1169",
     "meet/protocol.js": "8ada372a34da502edba498a823d678efef9a5372596a3f48899e4864a422945e",
-    "meet/room.js": "513816711e72333636a4dc4c3cf39d951a736ada4140af411929c5f9ab42f2d6",
+    "meet/room.js": "64271b42b0aebc38c6ee1030a142f53e24609de048f2c0e2ab7f29d976941a64",
     "meet/server/cloudflare.d.ts": "2d57686b6c75ec27e7b97c762a08f07203a1f7f8d491cdaaa11bc7d43e6062e1",
     "meet/server/cloudflare.js": "50e6d3804b1218b521ddf4c0a0d313e6148c1b0e3e61a4a967af5f0e277550bb",
     "meet/server/core.js": "9635e7cc54ba3060e4831c9600fa2340b5c6545e702313b8c76fc7792a209d87",
