@@ -9,8 +9,47 @@
     "type": "git",
     "url": "git+https://github.com/dineshadhi/moqqy-meet.git"
   },
+  "cloudflare": {
+    "label": "moqqy-meet",
+    "products": [
+      "Workers",
+      "Durable Objects"
+    ],
+    "categories": [],
+    "docs_url": "https://github.com/dineshadhi/moqqy-meet#readme",
+    "bindings": {
+      "MOQ_RELAY_URL": {
+        "description": "Your MoQ relay token, or the whole relay URL with it. Make a relay in the [Cloudflare dashboard](https://dash.cloudflare.com/) under Media > Realtime > MoQ Relay and paste its publish and subscribe token. With the placeholder left in, calls have chat only. [How relays work](https://developers.cloudflare.com/moq/)."
+      },
+      "MEET_ROOM": {
+        "description": "One Durable Object per call. It keeps the list of who is in the call and the chat. Nothing to set."
+      },
+      "MEET_TITLE": {
+        "description": "The name on the page and in the browser tab."
+      },
+      "MEET_ACCENT": {
+        "description": "The buttons' colour, as #rgb or #rrggbb."
+      },
+      "MEET_FEATURES": {
+        "description": "Which parts of the call are on: any of chat, screen, hand, comma-separated, or none."
+      },
+      "MEET_CREATE": {
+        "description": "Who may start a call: open (anyone), key (people who know the MEET_CREATE_KEY secret) or turnstile (a [Turnstile](https://developers.cloudflare.com/turnstile/) check). Empty picks from the secrets you add later, and is open until then."
+      },
+      "TURNSTILE_SITE_KEY": {
+        "description": "Optional. Your Turnstile widget's site key, for MEET_CREATE turnstile. Add its secret key later as the TURNSTILE_SECRET_KEY secret."
+      },
+      "MEET_MAX_PARTICIPANTS": {
+        "description": "The most people in one call. 0 means no limit."
+      },
+      "MEET_NAMESPACE_PREFIX": {
+        "description": "Where calls live on the relay: <prefix>/<call code>/<person>. Change it if several apps share one relay."
+      }
+    }
+  },
   "scripts": {
     "dev": "npx -y wrangler@4 dev",
+    "deploy": "npx -y wrangler@4 deploy",
     "test": "node --test",
     "vendor:check": "node scripts/sync-moqqy.mjs --check",
     "vendor:sync": "node scripts/sync-moqqy.mjs",

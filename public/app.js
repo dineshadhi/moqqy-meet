@@ -133,7 +133,7 @@ function ending(title, text, { rejoin = false } = {}) {
 // The deployment's settings (GET /api/config)
 // ---------------------------------------------------------------------
 
-let config = { title: "Meet", accent: DEFAULT_ACCENT, features: ["chat", "screen", "hand"], create: "open", turnstileSiteKey: "", maxParticipants: 0, media: false };
+let config = { title: "Moqqy Meet", accent: DEFAULT_ACCENT, features: ["chat", "screen", "hand"], create: "open", turnstileSiteKey: "", maxParticipants: 0, media: false };
 const has = (feature) => config.features.includes(feature);
 
 async function loadConfig() {

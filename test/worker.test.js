@@ -154,6 +154,13 @@ test("joining hands out the relay URL from the secret", async () => {
   assert.equal(ada.last("welcome").relay, "https://relay.example/t");
 });
 
+test("a relay token alone is handed out as a URL on Cloudflare's relay", async () => {
+  const env = makeEnv({ MOQ_RELAY_URL: "tok3n" });
+  const { room } = await (await start(env)).json();
+  const ada = await join(env, room, "Ada");
+  assert.equal(ada.last("welcome").relay, "https://draft-18.cloudflare.mediaoverquic.com/tok3n");
+});
+
 test("other /api paths are 404, and every other path is the page", async () => {
   const env = makeEnv();
   assert.equal((await call(env, "/api/nothing")).status, 404);

@@ -1,8 +1,18 @@
 # moqqy-meet
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/dineshadhi/moqqy-meet)
+
+<!-- dash-content-start -->
+
 A library for building video call apps over
 [Media over QUIC](https://datatracker.ietf.org/wg/moq/about/), and an example
 app built on it that you can deploy as it is.
+
+moqqy-meet is powered by
+[Cloudflare Durable Objects](https://developers.cloudflare.com/durable-objects/),
+which run each call, and
+[Cloudflare's MoQ relay](https://developers.cloudflare.com/moq/), which
+carries everyone's video and sound.
 
 - **The library** is moqqy's meet library: a `Room` for the browser that joins
   a call, publishes your camera, microphone and screen and subscribes to
@@ -11,12 +21,14 @@ app built on it that you can deploy as it is.
   through your server. Its source is in
   [moqqy](https://github.com/dineshadhi/moqqy) at `web/src/meet`; this
   repository carries a copy in `public/moqqy/`.
-  **[Read the API reference](docs/api.md).**
+  **[Read the API reference](https://github.com/dineshadhi/moqqy-meet/blob/main/docs/api.md).**
 - **The example app** is everything else here: the page, the Worker and its
   settings. It runs at [meet.moqqy.com](https://meet.moqqy.com). Start a call,
   share its link or code, and talk with camera, microphone, screen sharing,
-  raised hands and chat. Deploy your own copy on your Cloudflare account and
-  set its title, colour, features and who may start calls.
+  raised hands and chat. Deploy your own copy on your Cloudflare account with
+  the button above: the only thing to paste is your relay token.
+
+<!-- dash-content-end -->
 
 ## Build your own call app
 
@@ -64,33 +76,74 @@ The rest of this file is about deploying the example app.
 
 - **A Cloudflare account.** The free Workers plan is enough: the call
   rooms are SQLite-backed Durable Objects, which the free plan allows.
-- **A MoQ relay** that speaks draft-18, with a token, such as
-  `https://draft-18.cloudflare.mediaoverquic.com/<token>`. Without one,
-  calls work with chat and the people list but no pictures or sound.
+- **A MoQ relay token.** Cloudflare's MoQ relay is free while it is in beta.
+  Without a token, calls work with chat and the people list but no pictures
+  or sound. Any relay that speaks MoQ draft-18 works too.
 - **People on Chrome or Edge** to send and receive video and sound
   (WebTransport and WebCodecs). Other browsers can join for chat.
 
-## Deploy
+## Deploy your own
+
+### With the Deploy to Cloudflare button
+
+1. **Make a relay.** In the [Cloudflare dashboard](https://dash.cloudflare.com/),
+   open **Media > Realtime > MoQ Relay** and create a relay. Copy its token
+   that can publish and subscribe; Cloudflare shows it only once.
+2. **Press [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/dineshadhi/moqqy-meet).**
+   Sign in and pick a name. Cloudflare copies this repository into your
+   GitHub or GitLab account and creates the Worker and its Durable Object
+   for you.
+3. **Paste the token** into `MOQ_RELAY_URL`. The token alone is enough; the
+   whole URL, `https://draft-18.cloudflare.mediaoverquic.com/<token>`, works
+   too. Change the title or colour on the same page if you like, then
+   deploy.
+4. **Open the `*.workers.dev` address** Cloudflare shows you and start a
+   call.
+
+Every push to your copy deploys again, through Cloudflare's Workers Builds.
+Anyone who can open the page can start a call until you choose otherwise
+([below](#who-may-start-a-call)).
+
+What the button does for you: the Worker, the Durable Object and its
+migration, the settings with their defaults, the build and deploy on every
+push, and a `workers.dev` address with HTTPS. What is still yours to do: make
+the relay token (the button cannot make one), add your own domain, and pick
+who may start calls.
+
+### Your own domain
+
+In the dashboard, open the Worker, then **Settings > Domains & Routes >
+Add > Custom domain**, and type the address, like `meet.example.com`. The
+domain's zone has to be on Cloudflare in the same account; Cloudflare makes
+the DNS record and the certificate. To keep it in code instead, add this to
+`wrangler.jsonc` in your copy:
+
+```jsonc
+"routes": [{ "pattern": "meet.example.com", "custom_domain": true }]
+```
+
+### Change settings later
+
+Secrets (`MOQ_RELAY_URL`, `MEET_CREATE_KEY`, `TURNSTILE_SECRET_KEY`) live in
+the Worker's **Settings > Variables and Secrets** and stay there across
+deploys. The other settings are the `"vars"` in `wrangler.jsonc`; each deploy
+sets them from that file, so change them in your copy of the repository and
+push. The full list is under [Settings](#settings).
+
+### With Wrangler
 
 ```sh
 git clone https://github.com/dineshadhi/moqqy-meet
 cd moqqy-meet
 npx wrangler login
-npx wrangler secret put MOQ_RELAY_URL     # paste the relay URL with its token
-npx wrangler deploy
+npx wrangler secret put MOQ_RELAY_URL     # paste the relay token
+npm run deploy
 ```
 
-The first deploy creates the Worker and its Durable Object. Wrangler prints
-the `*.workers.dev` address; add your own domain under the Worker's
-**Settings > Domains & Routes** in the Cloudflare dashboard, or with a
-`routes` entry in `wrangler.jsonc`.
-
-You can also import the repository under **Workers & Pages > Create >
-Import a repository**; Cloudflare then deploys each push. Set the secrets in
-the Worker's **Settings > Variables and Secrets**.
-
-Out of the box anyone who can open the page can start a call. Pick who may
-start one (below) before you share the address widely.
+The first deploy creates the Worker and its Durable Object, and Wrangler
+prints the `*.workers.dev` address. You can also import the repository under
+**Workers & Pages > Create > Import a repository** and set the secret in the
+Worker's **Settings > Variables and Secrets**.
 
 ### Deploy from GitHub Actions
 
@@ -126,7 +179,7 @@ the dashboard, as a secret). After a change, deploy again.
 
 | Name | Kind | What it does | Default |
 | --- | --- | --- | --- |
-| `MEET_TITLE` | var | The name on the page and in the browser tab (60 characters at most) | `Meet` |
+| `MEET_TITLE` | var | The name on the page and in the browser tab (60 characters at most) | `Moqqy Meet` |
 | `MEET_ACCENT` | var | The buttons' colour, `#rgb` or `#rrggbb` | `#1768ee` |
 | `MEET_FEATURES` | var | Which parts of the call are on: any of `chat`, `screen`, `hand`, comma-separated, or `none` | all three |
 | `MEET_CREATE` | var | Who may start a call: `open`, `key` or `turnstile` (see below) | picked from the secrets |
@@ -135,7 +188,7 @@ the dashboard, as a secret). After a change, deploy again.
 | `TURNSTILE_SECRET_KEY` | secret | Its secret key, for `turnstile` | |
 | `MEET_MAX_PARTICIPANTS` | var | The most people in one call; `0` for no limit | `0` |
 | `MEET_NAMESPACE_PREFIX` | var | Where calls live on the relay: `<prefix>/<code>/<person>` | `moqqy/meet` |
-| `MOQ_RELAY_URL` | secret | The relay URL with its token | none: chat only |
+| `MOQ_RELAY_URL` | secret | The relay token, or the relay URL with its token | none: chat only |
 
 A value that is not valid (a colour that is not `#rgb`, a limit that is not
 a number) is ignored and the default is used, so a typo cannot break the
@@ -144,15 +197,18 @@ page.
 ### Who may start a call
 
 Joining a call only takes its link or code. Starting one is what you
-control with `MEET_CREATE`:
+control with `MEET_CREATE`. A new deploy is `open`, so it works straight
+away; pick one of the others before you share the address widely.
 
 - `open`: anyone who can open the page.
 - `key`: people who type the key you set in `MEET_CREATE_KEY`. Good for a
   team or a family.
 - `turnstile`: anyone who passes a
   [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) check,
-  which stops bots. Make a widget for your domain in the dashboard and set
-  `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`.
+  which stops bots. In the dashboard, open **Turnstile > Add widget**, add
+  your hostname (the `workers.dev` one, your own domain, or both), and set
+  the widget's site key as the `TURNSTILE_SITE_KEY` var and its secret key
+  as the `TURNSTILE_SECRET_KEY` secret.
 
 Leave `MEET_CREATE` empty and it follows the secrets you set: both Turnstile
 keys mean `turnstile`, a create key means `key`, neither means `open`. If you
@@ -170,7 +226,7 @@ billed to the accounts they belong to.
 ## Run it locally
 
 ```sh
-echo 'MOQ_RELAY_URL=https://draft-18.cloudflare.mediaoverquic.com/<token>' > .dev.vars   # optional
+cp .dev.vars.example .dev.vars   # then put your relay token in it, or leave it for chat only
 npm run dev
 ```
 
@@ -188,6 +244,8 @@ This runs the Worker and the real Durable Object under `wrangler dev` at
 | `worker/index.js` | The Worker: `/api/config`, the call routes at `/api/meet`, and the page for every other path |
 | `worker/config.js` | Reads the settings from the Worker's variables and decides who may start a call |
 | `wrangler.jsonc` | The Worker's config, with every variable and its default |
+| `.dev.vars.example` | The secret the Deploy to Cloudflare button asks for, and a start for `.dev.vars` |
+| `package.json` | `npm run dev`, `npm run deploy`, the tests, and under `cloudflare.bindings` the text the deploy page shows for each setting |
 | `test/` | Unit tests (`npm test`): the settings, the Worker routes and the room Durable Object under Node |
 | `e2e/worker.mjs` | The Worker under `wrangler dev` with a deployment's settings, joined by Room clients from Node |
 | `e2e/app.mjs` | Two people in one call in headless Chrome; with `MOQ_RELAY_URL` set, video and sound over MoQ both ways |
@@ -222,6 +280,14 @@ node e2e/app.mjs shots   # two people in headless Chrome (CHROME=path if it is n
 CI runs all of them on every pull request, checks `public/moqqy` against
 moqqy on GitHub, and makes a deploy bundle without deploying. Set the
 repository secret `MOQ_RELAY_URL` to check media in the Chrome test too.
+
+## Credits
+
+moqqy-meet is powered by Cloudflare: each call runs in a
+[Durable Object](https://developers.cloudflare.com/durable-objects/), and
+video and sound go through
+[Cloudflare's MoQ relay](https://developers.cloudflare.com/moq/). The MoQ
+client is [moqqy](https://github.com/dineshadhi/moqqy).
 
 ## License
 

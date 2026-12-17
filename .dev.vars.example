@@ -1,0 +1,7 @@
+# The secret the Deploy to Cloudflare button asks for, and the one
+# `npm run dev` reads from .dev.vars (copy this file to .dev.vars).
+#
+# Your MoQ relay token, or the whole relay URL with it. Make a relay in the
+# Cloudflare dashboard under Media > Realtime > MoQ Relay and copy its
+# publish and subscribe token. Leave the placeholder in for chat-only calls.
+MOQ_RELAY_URL=https://draft-18.cloudflare.mediaoverquic.com/<relay-token>
