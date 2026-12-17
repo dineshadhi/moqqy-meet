@@ -245,8 +245,11 @@ const cameraResolutions = {
   720: { width: 1280, height: 720, bitrate: 1_500_000 },
   1080: { width: 1920, height: 1080, bitrate: 3_000_000 },
 };
+const DEFAULT_RESOLUTION = "480";
 const savedResolution = store.get("resolution");
-let resolution = Object.hasOwn(cameraResolutions, savedResolution) ? savedResolution : "auto";
+let resolution = savedResolution === "auto" || Object.hasOwn(cameraResolutions, savedResolution)
+  ? savedResolution
+  : DEFAULT_RESOLUTION;
 
 function cameraConstraints() {
   const size = cameraResolutions[resolution];
@@ -443,12 +446,22 @@ function syncSetup() {
   $("setup-note").textContent = notes.join(" ");
 }
 
+function randomGuestName() {
+  const adjectives = ["Bright", "Calm", "Curious", "Happy", "Kind", "Quick", "Sunny", "Swift"];
+  const animals = ["Fox", "Hare", "Koala", "Otter", "Owl", "Panda", "Robin", "Wren"];
+  const pick = (items) => items[Math.floor(Math.random() * items.length)];
+  const number = 100 + Math.floor(Math.random() * 900);
+  return `${pick(adjectives)} ${pick(animals)} ${number}`;
+}
+
+const guestName = randomGuestName();
+
 async function enterSetup() {
   show("setup");
   $("setup-eyebrow").textContent = creating ? "New meeting" : `Meeting ${code}`;
   $("setup-title").textContent = creating ? "Get ready to start" : "Ready to join?";
   $("setup-go").textContent = creating ? "Create and join" : "Join now";
-  $("setup-name").value = store.get("name") || "";
+  $("setup-name").value = store.get("name") || guestName;
   $("setup-resolution").value = resolution;
   $("setup-key-field").hidden = !(creating && config.create === "key");
   $("setup-key").required = creating && config.create === "key";
@@ -538,7 +551,7 @@ $("setup-form").onsubmit = async (e) => {
   const name = $("setup-name").value.trim();
   if (!name) return $("setup-name").focus();
   const selected = $("setup-resolution").value;
-  resolution = Object.hasOwn(cameraResolutions, selected) ? selected : "auto";
+  resolution = selected === "auto" || Object.hasOwn(cameraResolutions, selected) ? selected : DEFAULT_RESOLUTION;
   store.set("resolution", resolution);
   store.set("name", name);
   const go = $("setup-go");

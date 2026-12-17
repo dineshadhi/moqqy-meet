@@ -97,6 +97,13 @@ try {
   await screenshot(visitor, "1-home-phone");
   await click(ada, "home-new");
   await waitFor("Ada's setup", async () => (await state(ada)).view === "setup");
+  const defaults = await ada.eval(() => ({
+    name: document.getElementById("setup-name").value,
+    resolution: document.getElementById("setup-resolution").value,
+  }));
+  if (!/^[A-Z][a-z]+ [A-Z][a-z]+ [0-9]{3}$/.test(defaults.name) || defaults.resolution !== "480") {
+    throw new Error(`Unexpected defaults for a new guest: ${JSON.stringify(defaults)}`);
+  }
   await type(ada, "setup-name", "Ada Lovelace");
   await sleep(500);
   await screenshot(ada, "2-setup-desktop");
