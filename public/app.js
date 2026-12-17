@@ -121,12 +121,14 @@ function show(name) {
   requestAnimationFrame(() => $(`view-${name}`).classList.add("shown"));
 }
 
-function ending(title, text, { rejoin = false } = {}) {
+function ending(title, text, { rejoin = false, disconnected = false } = {}) {
   $("end-title").textContent = title;
   $("end-text").textContent = text;
   $("end-rejoin").hidden = !rejoin;
+  $("end-state").hidden = !disconnected;
   document.title = config.title;
   show("end");
+  $("end-title").focus();
 }
 
 // ---------------------------------------------------------------------
@@ -583,12 +585,8 @@ async function joinCall(name) {
   const size = cameraResolutions[resolution];
   const camera = size && { maxWidth: size.width, maxHeight: size.height, bitrate: size.bitrate };
   room = new Room({ url: `/api/meet/${code}/ws`, name, camera });
-  room.on("connectionStateChanged", (state) => {
-    if (state === "reconnecting") banner("Connection lost. Reconnecting…");
-    else if (state === "connecting") banner("Connecting…");
-    else if (state === "connected") banner(mediaNote());
-  });
-  room.on("mediaStateChanged", () => banner(mediaNote()));
+  room.on("connectionStateChanged", syncConnectionStatus);
+  room.on("mediaStateChanged", syncConnectionStatus);
   room.on("disconnected", (reason) => {
     if (call.leaving) return;
     const [title, text, rejoin] = {
@@ -600,7 +598,7 @@ async function joinCall(name) {
       unreachable: ["Couldn't stay connected", "The connection to the meeting kept dropping. Check your network and rejoin.", true],
     }[reason] ?? ["The meeting ended", "", true];
     stopEverything();
-    ending(title, text, { rejoin });
+    ending(title, text, { rejoin, disconnected: true });
   });
   room.on("participantJoined", (p) => syncPeer(p, true));
   room.on("participantUpdated", (p, changed) => {
@@ -636,10 +634,11 @@ async function joinCall(name) {
   ensureSelfTile();
   syncLocal();
   layout();
-  banner("Connecting…");
+  syncConnectionStatus();
   clockTimer = setInterval(() => {
     $("call-clock").textContent = clock(Date.now() - call.startedAt);
     $("call-sound").hidden = !room?.audioBlocked;
+    for (const peer of call.peers.values()) syncPeerMediaWait(peer);
   }, 1000);
   if (created) showReady();
   try {
@@ -655,15 +654,27 @@ async function joinCall(name) {
   syncLocal();
 }
 
-function mediaNote() {
-  if (!room?.relay) return null; // chat only: the setup screen said so
-  return { connecting: "Connecting video…", reconnecting: "Video connection lost. Reconnecting…" }[room.mediaState] ?? null;
-}
-
-function banner(text) {
-  const b = $("call-banner");
-  b.hidden = !text;
-  b.textContent = text ?? "";
+function syncConnectionStatus() {
+  const signaling = room?.connectionState;
+  const media = room?.mediaState;
+  let status;
+  if (signaling === "reconnecting") {
+    status = ["recovering", "Reconnecting to the call", "Waiting for your network connection."];
+  } else if (signaling !== "connected") {
+    status = ["joining", "Joining the call", "Connecting to the meeting room."];
+  } else if (media === "reconnecting") {
+    status = ["recovering", "Restoring audio and video", "You’re still in the call."];
+  } else if (media === "connecting" || (media === "off" && room.relay && room.mediaSupported)) {
+    status = ["joining", "Connecting audio and video", "You’re in the meeting room."];
+  } else {
+    status = ["connected", "Connected", ""];
+  }
+  const [state, title, detail] = status;
+  const banner = $("call-banner");
+  if (banner.dataset.state === state && $("connection-title").textContent === title) return;
+  banner.dataset.state = state;
+  $("connection-title").textContent = title;
+  $("connection-detail").textContent = detail;
 }
 
 function trackError(e) {
@@ -697,7 +708,13 @@ function makeTile(key, media, { screen = false } = {}) {
   label.append(mic, el("span", "tile-name"));
   const hand = el("div", "tile-hand");
   hand.append(icon("hand"));
-  tile.append(media, avatar, label, hand);
+  const waiting = el("div", "tile-waiting");
+  waiting.setAttribute("role", "status");
+  waiting.hidden = true;
+  const spinner = el("span", "tile-spinner");
+  spinner.setAttribute("aria-hidden", "true");
+  waiting.append(spinner, el("span", "tile-waiting-text"));
+  tile.append(media, avatar, label, hand, waiting);
   // Your own tiles sit in the corner; everyone else's can be maximised to
   // fill the call, and taken full screen where the browser allows it.
   if (key !== "self" && key !== "screen-self") {
@@ -917,6 +934,39 @@ function syncPeer(p, isNew = false) {
   layout();
 }
 
+// A live track can still display its last frame after packets stop arriving.
+const tileProgress = new WeakMap();
+function showMediaWait(tile, track, expected, label) {
+  const waiting = tile.querySelector(".tile-waiting");
+  let message = "";
+  if (expected) {
+    const count = track.stats?.received;
+    const now = performance.now();
+    let sample = tileProgress.get(tile);
+    if (!sample || sample.track !== track || sample.player !== track.player || sample.count !== count) {
+      sample = { track, player: track.player, count, at: now };
+      tileProgress.set(tile, sample);
+    }
+    if (room.mediaState !== "connected" || track.state !== "live" ||
+        (label !== "screen share" && Number.isFinite(count) && (count === 0 || now - sample.at >= 5000))) {
+      message = `Waiting for ${label}…`;
+    }
+  } else {
+    tileProgress.delete(tile);
+  }
+  if (waiting.hidden === !message && waiting.lastElementChild.textContent === message) return;
+  waiting.lastElementChild.textContent = message;
+  waiting.hidden = !message;
+}
+
+function syncPeerMediaWait({ p, tile, screenTile }) {
+  const canReceive = !!(room?.mediaSupported && room.relay);
+  const camera = p.isCameraEnabled;
+  showMediaWait(tile, camera ? p.videoTrack : p.audioTrack,
+    canReceive && (camera || p.isMicrophoneEnabled), camera ? "video" : "audio");
+  if (screenTile) showMediaWait(screenTile, p.screenTrack, canReceive, "screen share");
+}
+
 function renderPeer({ p, tile, screenTile }) {
   setTile(tile, {
     name: p.name,
@@ -927,10 +977,9 @@ function renderPeer({ p, tile, screenTile }) {
     hasVideo: p.isCameraEnabled && p.videoTrack.state === "live",
   });
   if (screenTile) {
-    const live = p.screenTrack.state === "live";
-    setTile(screenTile, { name: p.name, label: `${p.name}'s screen`, id: p.id, mic: true, hand: false, hasVideo: live });
-    screenTile.classList.toggle("loading", !live);
+    setTile(screenTile, { name: p.name, label: `${p.name}'s screen`, id: p.id, mic: true, hand: false, hasVideo: p.screenTrack.state === "live" });
   }
+  syncPeerMediaWait({ p, tile, screenTile });
 }
 
 function removePeer(id, animate) {
