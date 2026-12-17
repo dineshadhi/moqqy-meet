@@ -19,7 +19,7 @@
 //
 // Copyright the moqqy authors. Licensed under MIT OR Apache-2.0.
 
-import { Room, isMediaSupported, openCamera, openMicrophone, openScreen, parseCode } from "./moqqy/meet/index.js";
+import { Room, isMediaSupported, openCamera, openMicrophone, openScreen, parseCode, CAMERA_CONSTRAINTS } from "./moqqy/meet/index.js";
 import { fitTiles } from "./layout.js";
 
 const $ = (id) => document.getElementById(id);
@@ -237,6 +237,21 @@ const local = {
   micError: "",
 };
 
+const cameraResolutions = {
+  360: { width: 640, height: 360, bitrate: 450_000 },
+  480: { width: 854, height: 480, bitrate: 700_000 },
+  720: { width: 1280, height: 720, bitrate: 1_500_000 },
+  1080: { width: 1920, height: 1080, bitrate: 3_000_000 },
+};
+const savedResolution = store.get("resolution");
+let resolution = Object.hasOwn(cameraResolutions, savedResolution) ? savedResolution : "auto";
+
+function cameraConstraints() {
+  const size = cameraResolutions[resolution];
+  if (!size) return CAMERA_CONSTRAINTS;
+  return { ...CAMERA_CONSTRAINTS, width: { ideal: size.width }, height: { ideal: size.height } };
+}
+
 /** Opens what is switched on. */
 async function openDevices() {
   if (!supported.devices) {
@@ -244,7 +259,7 @@ async function openDevices() {
     return;
   }
   const [cam, mic] = await Promise.allSettled([
-    local.camOn && !local.cam ? openCamera({ deviceId: local.camId }) : Promise.resolve(local.cam),
+    local.camOn && !local.cam ? openCamera({ deviceId: local.camId, constraints: cameraConstraints() }) : Promise.resolve(local.cam),
     !local.mic ? openMicrophone({ deviceId: local.micId }) : Promise.resolve(local.mic),
   ]);
   if (cam.status === "fulfilled") {
@@ -303,7 +318,7 @@ async function switchCamera(deviceId) {
   store.set("camId", deviceId);
   if (!local.camOn) return;
   const old = local.cam;
-  local.cam = await openCamera({ deviceId });
+  local.cam = await openCamera({ deviceId, constraints: cameraConstraints() });
   local.cam.addEventListener("ended", cameraLost);
   if (room) await room.localParticipant.setCameraEnabled(true, { track: local.cam }).catch(trackError);
   old?.stop();
@@ -432,6 +447,7 @@ async function enterSetup() {
   $("setup-title").textContent = creating ? "Get ready to start" : "Ready to join?";
   $("setup-go").textContent = creating ? "Create and join" : "Join now";
   $("setup-name").value = store.get("name") || "";
+  $("setup-resolution").value = resolution;
   $("setup-key-field").hidden = !(creating && config.create === "key");
   $("setup-key").required = creating && config.create === "key";
   if (creating && config.create === "turnstile") loadTurnstile().catch(() => {});
@@ -519,6 +535,9 @@ $("setup-form").onsubmit = async (e) => {
   meter.resume();
   const name = $("setup-name").value.trim();
   if (!name) return $("setup-name").focus();
+  const selected = $("setup-resolution").value;
+  resolution = Object.hasOwn(cameraResolutions, selected) ? selected : "auto";
+  store.set("resolution", resolution);
   store.set("name", name);
   const go = $("setup-go");
   go.disabled = true;
@@ -530,6 +549,11 @@ $("setup-form").onsubmit = async (e) => {
       history.replaceState(null, "", `/r/${code}`);
     }
     setStatus($("setup-status"), "");
+    if (local.camOn && local.cam) {
+      // A camera may only offer a lower resolution. Keep its current track
+      // if the browser cannot renegotiate the capture settings.
+      await local.cam.applyConstraints(cameraConstraints()).catch(() => {});
+    }
     await joinCall(name);
   } catch (err) {
     setStatus($("setup-status"), describe(err), true);
@@ -556,7 +580,9 @@ const call = {
 let clockTimer = 0;
 
 async function joinCall(name) {
-  room = new Room({ url: `/api/meet/${code}/ws`, name });
+  const size = cameraResolutions[resolution];
+  const camera = size && { maxWidth: size.width, maxHeight: size.height, bitrate: size.bitrate };
+  room = new Room({ url: `/api/meet/${code}/ws`, name, camera });
   room.on("connectionStateChanged", (state) => {
     if (state === "reconnecting") banner("Connection lost. Reconnecting…");
     else if (state === "connecting") banner("Connecting…");
