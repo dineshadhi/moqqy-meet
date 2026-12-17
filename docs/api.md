@@ -241,6 +241,19 @@ delivered to people in the call now and never stored.
 | `parseCode(input)` | The code in what someone typed or pasted (a link, capitals, no dashes), or `null`. |
 | `CODE_PATTERN`, `CODE_LETTERS` | What a code looks like. |
 
+## Reconnecting
+
+A Room reconnects by itself when its connection drops, with backoff, and
+keeps its id, so others see the same person and no leave. It also notices a
+connection that has stopped answering its keep-alive pings, and checks at once
+when the browser reports a network change, such as a phone moving from Wi-Fi
+to mobile data.
+
+After a network change the server can still see the old connection as open
+for a while. The Room proves the reconnect is its own with a secret token from
+its last welcome, and the server then replaces the old connection rather than
+adding the person a second time. Nobody, you included, sees you twice.
+
 ## Errors and end reasons
 
 `join()` rejects, and `disconnected` fires, with one of these reasons:
@@ -252,6 +265,7 @@ delivered to people in the call now and never stored.
 | `forbidden` | The server's join check refused you. |
 | `removed` | The server took you out. |
 | `full` | The room has as many people as it allows. |
+| `replaced` | This Room's connection was replaced by a newer one of the same person. |
 | `closed-by-server` | The server closed the connection for another reason. |
 | `unreachable` | Connecting failed `maxReconnects` times in a row. |
 
