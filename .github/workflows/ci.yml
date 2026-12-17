@@ -72,8 +72,3 @@ jobs:
           name: app-screenshots
           path: e2e-screenshots/
           retention-days: 14
-      # Temporary: the screenshots in the log, for the pull request's before
-      # and after pictures. Removed before merging.
-      - name: Print screenshots
-        if: always()
-        run: for f in e2e-screenshots/*.png; do echo "SHOT $(basename "$f")"; base64 -w 120 "$f"; echo "ENDSHOT"; done

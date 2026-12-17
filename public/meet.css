@@ -539,3 +539,7 @@ button.toast { cursor: pointer; }
 .library-points span { color: var(--text-2); font-size: 0.95rem; }
 @media (max-width: 900px) { .library-points { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .library-points { grid-template-columns: minmax(0, 1fr); } }
+
+/* Round avatars in tall tiles, and the meeting code on one line on phones. */
+.tile .avatar { height: auto; aspect-ratio: 1; }
+.code-pill { white-space: nowrap; flex-shrink: 0; }
