@@ -585,7 +585,16 @@ async function joinCall(name) {
   const size = cameraResolutions[resolution];
   const camera = size && { maxWidth: size.width, maxHeight: size.height, bitrate: size.bitrate };
   room = new Room({ url: `/api/meet/${code}/ws`, name, camera });
-  room.on("connectionStateChanged", syncConnectionStatus);
+  const joiningRoom = room;
+  room.on("connectionStateChanged", (state) => {
+    syncConnectionStatus();
+    if (state === "connected") {
+      // The Room installs the welcome history synchronously after this event.
+      queueMicrotask(() => {
+        if (room === joiningRoom && !call.leaving) mergeChatHistory(joiningRoom.messages);
+      });
+    }
+  });
   room.on("mediaStateChanged", syncConnectionStatus);
   room.on("disconnected", (reason) => {
     if (call.leaving) return;
@@ -648,7 +657,7 @@ async function joinCall(name) {
   }
   // This click joined the call, so sound may start.
   room.startAudio().catch(() => {});
-  for (const m of room.messages) addChat(m, false);
+  mergeChatHistory(room.messages);
   for (const p of room.participants.values()) syncPeer(p);
   scrollChat(true);
   syncLocal();
@@ -1298,6 +1307,25 @@ function chatItem(m, previous) {
   body.append(linkify(m.text));
   li.append(body);
   return li;
+}
+
+function mergeChatHistory(history) {
+  const missing = history.filter(message => !call.chatIds.has(message.id));
+  if (!missing.length) return;
+
+  // A live message may already be visible after a line missed offline.
+  // Rebuild the groups in server order without replaying chat notifications.
+  for (const message of missing) {
+    call.chatIds.add(message.id);
+    call.chat.push(message);
+  }
+  call.chat.sort((a, b) => a.id - b.id);
+  const list = $("chat-list");
+  const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+  const items = call.chat.map((message, index) => chatItem(message, call.chat[index - 1]));
+  list.replaceChildren(...items);
+  $("chat-empty").hidden = true;
+  if (nearBottom) scrollChat(true);
 }
 
 function addChat(m, live) {

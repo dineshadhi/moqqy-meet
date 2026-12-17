@@ -19,7 +19,7 @@
     "docs_url": "https://github.com/dineshadhi/moqqy-meet#readme",
     "bindings": {
       "MOQ_RELAY_URL": {
-        "description": "Your MoQ relay token, or the whole relay URL with it. Make a relay in the [Cloudflare dashboard](https://dash.cloudflare.com/) under Media > Realtime > MoQ Relay and paste its publish and subscribe token. With the placeholder left in, calls have chat only. [How relays work](https://developers.cloudflare.com/moq/)."
+        "description": "Your MoQ relay token, or the whole relay URL with it. Make a relay in the [Cloudflare dashboard](https://dash.cloudflare.com/) under Media > Realtime > MoQ Relay and paste its publish and subscribe token. Leave this field blank for chat-only calls. [How relays work](https://developers.cloudflare.com/moq/)."
       },
       "MEET_ROOM": {
         "description": "One Durable Object per call. It keeps the list of who is in the call and the chat. Nothing to set."

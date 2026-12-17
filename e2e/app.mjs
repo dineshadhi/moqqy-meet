@@ -100,6 +100,17 @@ try {
   await type(ada, "setup-name", "Ada Lovelace");
   await sleep(500);
   await screenshot(ada, "2-setup-desktop");
+  // Capture Ada's signaling socket so we can drop a chat delivery and
+  // verify that the reconnect welcome fills the gap.
+  await ada.eval(() => {
+    const NativeWebSocket = window.WebSocket;
+    window.WebSocket = class extends NativeWebSocket {
+      constructor(url) {
+        super(url);
+        if (String(url).includes("/api/meet/")) window.testSignaling = this;
+      }
+    };
+  });
   await click(ada, "setup-go");
   const adaIn = await waitFor("Ada in the call", async () => {
     const s = await state(ada);
@@ -210,6 +221,21 @@ try {
     }, 60_000);
   }
   log("network switch recovered with the same participant id");
+
+  await ada.eval(() => {
+    const socket = window.testSignaling;
+    const original = socket.onmessage;
+    socket.onmessage = event => {
+      if (event.data.includes("Chat sent during reconnect")) socket.close(1000, "test reconnect");
+      else original.call(socket, event);
+    };
+  });
+  await type(bob, "chat-input", "Chat sent during reconnect");
+  await bob.eval(() => document.getElementById("chat-form").requestSubmit());
+  await waitFor("Ada catches up on missed chat after reconnecting", async () => {
+    const s = await state(ada);
+    return s.connected && s.chat.filter(m => m.text === "Chat sent during reconnect").length === 1;
+  });
 
   // Ada's camera off, then her microphone.
   const firstRun = (await state(ada)).self.media?.video;
