@@ -93,7 +93,7 @@ The rest of this file is about deploying the example app.
    Sign in and pick a name. Cloudflare copies this repository into your
    GitHub or GitLab account and creates the Worker and its Durable Object
    for you.
-3. **Paste the token** into `MOQ_RELAY_URL`. The token alone is enough; the
+3. **Paste your token** into the empty `MOQ_RELAY_URL` field. The token alone is enough; the
    whole URL, `https://draft-18.cloudflare.mediaoverquic.com/<token>`, works
    too. Change the title or colour on the same page if you like, then
    deploy.
