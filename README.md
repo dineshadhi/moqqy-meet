@@ -1,18 +1,64 @@
 # moqqy-meet
 
-Video calls you run on your own Cloudflare account. Deploy it, change a few
-settings, and you have a call app at your own address: start a call, share
-its link or code, and talk with camera, microphone, screen sharing, raised
-hands and chat.
+A library for building video call apps over
+[Media over QUIC](https://datatracker.ietf.org/wg/moq/about/), and an example
+app built on it that you can deploy as it is.
 
-Pictures and sound go over [Media over QUIC](https://datatracker.ietf.org/wg/moq/about/)
-through a relay, never through your Worker. moqqy-meet is built on
-[moqqy](https://github.com/dineshadhi/moqqy)'s meet library, the same code
-behind [meet.moqqy.com](https://meet.moqqy.com), which is this app. This
-repository is the app around it: the page, the Worker and the settings. To build your own call app
-from the library instead, see
-[the meet library](https://github.com/dineshadhi/moqqy/tree/main/web#the-meet-library)
-in moqqy.
+- **The library** is moqqy's meet library: a `Room` for the browser that joins
+  a call, publishes your camera, microphone and screen and subscribes to
+  everyone else's, plus a room server for Cloudflare Workers (one Durable
+  Object per call). Pictures and sound go over MoQ through a relay, never
+  through your server. Its source is in
+  [moqqy](https://github.com/dineshadhi/moqqy) at `web/src/meet`; this
+  repository carries a copy in `public/moqqy/`.
+  **[Read the API reference](docs/api.md).**
+- **The example app** is everything else here: the page, the Worker and its
+  settings. It runs at [meet.moqqy.com](https://meet.moqqy.com). Start a call,
+  share its link or code, and talk with camera, microphone, screen sharing,
+  raised hands and chat. Deploy your own copy on your Cloudflare account and
+  set its title, colour, features and who may start calls.
+
+## Build your own call app
+
+Copy the `public/moqqy/` folder into your app. It is plain JavaScript
+modules with TypeScript declarations, so there is nothing to build or
+install.
+
+In the browser:
+
+```js
+import { Room } from "./moqqy/meet/index.js";
+
+const room = new Room({ url: "/api/meet/kfr-tmb-wad/ws", name: "Ada" });
+room.on("participantJoined", (person) => grid.append(person.videoTrack.attach()));
+room.on("message", (m) => console.log(m.name, m.text));
+
+await room.localParticipant.setCameraEnabled(true);
+await room.localParticipant.setMicrophoneEnabled(true);
+await room.join();
+await room.startAudio();
+```
+
+In a Cloudflare Worker, with a Durable Object binding named `MEET_ROOM`:
+
+```js
+import { MeetRoom, createMeetHandler } from "./moqqy/meet/server/cloudflare.js";
+export { MeetRoom };
+
+const meet = createMeetHandler({ relayUrl: (env) => env.MOQ_RELAY_URL });
+
+export default {
+  async fetch(request, env, ctx) {
+    return (await meet(request, env, ctx)) ?? env.ASSETS.fetch(request);
+  },
+};
+```
+
+[`docs/api.md`](docs/api.md) covers every class, event and option, and the
+server for Node. [`public/app.js`](public/app.js) is a full app on this API
+to copy from: the preview before joining, tiles, controls, chat and people.
+
+The rest of this file is about deploying the example app.
 
 ## What you need
 
@@ -81,7 +127,7 @@ the dashboard, as a secret). After a change, deploy again.
 | Name | Kind | What it does | Default |
 | --- | --- | --- | --- |
 | `MEET_TITLE` | var | The name on the page and in the browser tab (60 characters at most) | `Meet` |
-| `MEET_ACCENT` | var | The buttons' colour, `#rgb` or `#rrggbb` | `#4f6bed` |
+| `MEET_ACCENT` | var | The buttons' colour, `#rgb` or `#rrggbb` | `#1768ee` |
 | `MEET_FEATURES` | var | Which parts of the call are on: any of `chat`, `screen`, `hand`, comma-separated, or `none` | all three |
 | `MEET_CREATE` | var | Who may start a call: `open`, `key` or `turnstile` (see below) | picked from the secrets |
 | `MEET_CREATE_KEY` | secret | The key people type to start a call, for `key` | |
@@ -136,8 +182,9 @@ This runs the Worker and the real Durable Object under `wrangler dev` at
 
 | Path | What it is |
 | --- | --- |
-| `public/` | The page: `index.html`, `style.css`, `app.js` (home, joining, the call, chat), `layout.js` (sizes the video tiles) |
-| `public/moqqy/` | moqqy's browser client and meet library, copied unchanged from moqqy at the commit in `VENDOR.json` |
+| `public/` | The example app's page: `index.html`, `app.js` (home, joining, the call, chat), `layout.js` (sizes the video tiles), `menu.js` (the header's menu and copy buttons), `styles.css` and `meet.css` (moqqy.com's look), `favicon.svg` (moqqy's logo) |
+| `public/moqqy/` | The library: moqqy's browser client and meet library, copied unchanged from moqqy at the commit in `VENDOR.json` |
+| `docs/api.md` | The library's API reference |
 | `worker/index.js` | The Worker: `/api/config`, the call routes at `/api/meet`, and the page for every other path |
 | `worker/config.js` | Reads the settings from the Worker's variables and decides who may start a call |
 | `wrangler.jsonc` | The Worker's config, with every variable and its default |
@@ -153,8 +200,9 @@ no packages. The Worker only needs Wrangler to deploy.
 
 ## Changing the app
 
-Change the page in `public/` the way you like: `app.js` is about 350 lines
-and uses only the meet library's `Room`. The library's own code in
+Change the page in `public/` the way you like: `app.js` uses only the meet
+library's public API, and the look comes from `styles.css` (moqqy.com's) and
+`meet.css` (the call screens). The library's own code in
 `public/moqqy/` is a copy of moqqy and stays unchanged (CI checks it), so
 changes to it go to moqqy first. To take a newer moqqy:
 

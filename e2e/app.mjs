@@ -59,6 +59,16 @@ async function openPage(url, size) {
   return page;
 }
 
+/** What the relay URL looks like, without its token: the browser needs an https URL. */
+function relayShape(value) {
+  try {
+    const url = new URL(value);
+    return `a ${url.protocol} URL to ${url.hostname} with ${url.pathname.length > 1 ? "a path" : "no path"}${url.protocol === "https:" ? "" : ", but WebTransport needs https"}`;
+  } catch {
+    return `not a URL (${value.length} characters); it should look like https://relay.example.com/<token>`;
+  }
+}
+
 const state = (page) => page.eval(() => window.meetApp.state());
 const click = (page, id) => page.eval((id) => document.getElementById(id).click(), id);
 const type = (page, id, value) =>
@@ -75,6 +85,7 @@ const peer = async (page, name) => (await state(page)).peers.find((p) => p.name 
 try {
   const BASE = worker.base;
   log(`Worker up at ${BASE}; media over MoQ ${MEDIA ? "on" : "off (no MOQ_RELAY_URL)"}`);
+  if (MEDIA) log(`MOQ_RELAY_URL is ${relayShape((process.env.MOQ_RELAY_URL ?? "").trim())}`);
 
   // 1. Ada starts a call.
   const ada = (globalThis.adaPage = await openPage(`${BASE}/`, DESKTOP));

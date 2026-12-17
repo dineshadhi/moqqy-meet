@@ -35,7 +35,7 @@ try {
 
   // The page's settings: no secrets in them.
   const config = await (await fetch(`${base}/api/config`)).json();
-  assert.deepEqual(config, { title: "Acme Calls", accent: "#4f6bed", features: ["chat", "hand"], create: "key", turnstileSiteKey: "", maxParticipants: 3, media: false });
+  assert.deepEqual(config, { title: "Acme Calls", accent: "#1768ee", features: ["chat", "hand"], create: "key", turnstileSiteKey: "", maxParticipants: 3, media: false });
 
   // Starting a call takes the key.
   const post = (body) => fetch(`${base}/api/meet`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

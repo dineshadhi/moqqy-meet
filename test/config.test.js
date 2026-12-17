@@ -11,7 +11,7 @@ const post = (body, headers = {}) =>
 test("with nothing set, a deployment is an open Meet with every feature", () => {
   assert.deepEqual(readConfig({}), {
     title: "Meet",
-    accent: "#4f6bed",
+    accent: "#1768ee",
     features: [...FEATURES],
     create: "open",
     turnstileSiteKey: "",
@@ -39,7 +39,7 @@ test("bad values fall back to the defaults rather than reaching the page", () =>
     MEET_NAMESPACE_PREFIX: "a b/../c",
   });
   assert.equal(config.title.length, 60);
-  assert.equal(config.accent, "#4f6bed");
+  assert.equal(config.accent, "#1768ee");
   assert.equal(config.maxParticipants, 0);
   assert.equal(config.namespacePrefix, "moqqy/meet");
   assert.equal(readConfig({ MEET_MAX_PARTICIPANTS: "1e9" }).maxParticipants, 0);

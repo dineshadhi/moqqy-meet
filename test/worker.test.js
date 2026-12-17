@@ -110,7 +110,7 @@ test("GET /api/config is the deployment's public settings", async () => {
   assert.equal(r.status, 200);
   assert.equal(r.headers.get("Cache-Control"), "no-store");
   const body = await r.json();
-  assert.deepEqual(body, { title: "Acme Calls", accent: "#4f6bed", features: ["chat"], create: "key", turnstileSiteKey: "", maxParticipants: 0, media: true });
+  assert.deepEqual(body, { title: "Acme Calls", accent: "#1768ee", features: ["chat"], create: "key", turnstileSiteKey: "", maxParticipants: 0, media: true });
   assert.ok(!JSON.stringify(body).includes("s3cret") && !JSON.stringify(body).includes("token"));
   assert.equal((await call(env, "/api/config", { method: "POST" })).status, 405);
 });

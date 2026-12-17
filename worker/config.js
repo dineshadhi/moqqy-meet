@@ -16,7 +16,7 @@ export const CREATE_MODES = ["open", "key", "turnstile"];
 export const TURNSTILE_ACTION = "create-meeting";
 
 const DEFAULT_TITLE = "Meet";
-const DEFAULT_ACCENT = "#4f6bed";
+const DEFAULT_ACCENT = "#1768ee";
 const DEFAULT_PREFIX = "moqqy/meet";
 const MAX_TITLE = 60;
 

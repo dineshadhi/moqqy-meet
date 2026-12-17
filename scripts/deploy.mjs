@@ -104,7 +104,7 @@ async function checkLive(domain, { tries = 20, wait = 15_000 } = {}) {
         const config = await res.json();
         console.log(
           `https://${domain} is serving this build: "${config.title}", starting a call: ${config.create}, ` +
-            `media relay: ${config.relay ? "set" : "not set"}.`,
+            `media relay: ${config.media ? "set" : "not set"}.`,
         );
         return true;
       }
