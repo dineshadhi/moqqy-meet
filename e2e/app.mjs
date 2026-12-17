@@ -44,6 +44,12 @@ async function screenshot(page, name) {
   await writeFile(join(OUT, `${name}.png`), Buffer.from(shot.data, "base64"));
 }
 
+/** The whole page, past the bottom of the window. */
+async function screenshotFull(page, name) {
+  const shot = await page.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true });
+  await writeFile(join(OUT, `${name}.png`), Buffer.from(shot.data, "base64"));
+}
+
 async function openPage(url, size) {
   const page = await chrome.open("about:blank");
   await page.send("Page.enable");
@@ -51,6 +57,16 @@ async function openPage(url, size) {
   await page.send("Page.navigate", { url });
   await waitFor(`${url} to load`, () => page.eval(() => document.readyState === "complete" && !!window.meetApp).catch(() => false));
   return page;
+}
+
+/** What the relay URL looks like, without its token: the browser needs an https URL. */
+function relayShape(value) {
+  try {
+    const url = new URL(value);
+    return `a ${url.protocol} URL to ${url.hostname} with ${url.pathname.length > 1 ? "a path" : "no path"}${url.protocol === "https:" ? "" : ", but WebTransport needs https"}`;
+  } catch {
+    return `not a URL (${value.length} characters); it should look like https://relay.example.com/<token>`;
+  }
 }
 
 const state = (page) => page.eval(() => window.meetApp.state());
@@ -69,13 +85,21 @@ const peer = async (page, name) => (await state(page)).peers.find((p) => p.name 
 try {
   const BASE = worker.base;
   log(`Worker up at ${BASE}; media over MoQ ${MEDIA ? "on" : "off (no MOQ_RELAY_URL)"}`);
+  if (MEDIA) log(`MOQ_RELAY_URL is ${relayShape((process.env.MOQ_RELAY_URL ?? "").trim())}`);
 
   // 1. Ada starts a call.
-  const ada = await openPage(`${BASE}/`, DESKTOP);
+  const ada = (globalThis.adaPage = await openPage(`${BASE}/`, DESKTOP));
+  await sleep(600);
   await screenshot(ada, "1-home-desktop");
+  await screenshotFull(ada, "1-home-full-desktop");
+  const visitor = await openPage(`${BASE}/`, PHONE);
+  await sleep(600);
+  await screenshot(visitor, "1-home-phone");
   await click(ada, "home-new");
   await waitFor("Ada's setup", async () => (await state(ada)).view === "setup");
   await type(ada, "setup-name", "Ada Lovelace");
+  await sleep(500);
+  await screenshot(ada, "2-setup-desktop");
   await click(ada, "setup-go");
   const adaIn = await waitFor("Ada in the call", async () => {
     const s = await state(ada);
@@ -88,7 +112,7 @@ try {
   if (!(await state(ada)).tiles.includes("self")) throw new Error("no tile for Ada herself");
 
   // 2. Bob opens the link on a phone, typed in capitals with no dashes.
-  const bob = await openPage(`${BASE}/r/${code.replaceAll("-", "").toUpperCase()}`, PHONE);
+  const bob = (globalThis.bobPage = await openPage(`${BASE}/r/${code.replaceAll("-", "").toUpperCase()}`, PHONE));
   await waitFor("Bob's setup", async () => (await state(bob)).view === "setup");
   if ((await bob.eval(() => location.pathname)) !== `/r/${code}`) throw new Error("a typed code is not tidied in the address bar");
   await waitFor("Bob sees Ada is there", () => bob.eval(() => /Ada Lovelace/.test(document.getElementById("setup-who").textContent)));
@@ -121,13 +145,21 @@ try {
   await waitFor("Bob gets Ada's reply", async () => (await state(bob)).chat.some((m) => m.text === "Hello Bob <b>not bold</b>"));
   if (await bob.eval(() => [...document.querySelectorAll("#chat-list li")].at(-1).querySelectorAll("b").length !== 1)) throw new Error("chat text was read as HTML");
 
+  await sleep(800);
+  await screenshot(ada, "3-call-desktop");
+  await screenshot(bob, "4-call-phone");
+
   if (MEDIA) {
     // 4. Media over MoQ, both ways.
     await waitFor(
       "video and audio both ways",
       async () => {
         const [a, b] = [await peer(bob, "Ada Lovelace"), await peer(ada, "Bob")];
-        log(`Bob←Ada video ${a?.video?.frames ?? "-"} audio ${a?.audio?.played ?? "-"}; Ada←Bob video ${b?.video?.frames ?? "-"} audio ${b?.audio?.played ?? "-"}`);
+        const [sa, sb] = [await state(ada), await state(bob)];
+        log(
+          `Bob←Ada video ${a?.video?.frames ?? "-"} audio ${a?.audio?.played ?? "-"}; Ada←Bob video ${b?.video?.frames ?? "-"} audio ${b?.audio?.played ?? "-"}; ` +
+            `media Ada ${sa.mediaState} (sends ${sa.self?.sending}), Bob ${sb.mediaState} (sends ${sb.self?.sending})`,
+        );
         return a?.video?.frames > 10 && a?.audio?.played > 5 && b?.video?.frames > 10 && b?.audio?.played > 5;
       },
       90_000,
@@ -136,12 +168,8 @@ try {
     if (!a.namespace?.startsWith(`moqqy/meet/${code}/`)) throw new Error(`Ada publishes under ${a.namespace}`);
     if (!a.self.sending.includes("audio") || !a.self.sending.includes("video")) throw new Error(`Ada sends ${a.self.sending}`);
     log(`Ada publishes ${a.namespace} with tracks ${a.self.sending.join(", ")}`);
-    await screenshot(ada, "3-call-desktop");
-    await screenshot(bob, "4-call-phone");
-  } else {
-    await sleep(800);
-    await screenshot(ada, "3-call-desktop-no-media");
-    await screenshot(bob, "4-call-phone-no-media");
+    await screenshot(ada, "3-call-desktop-media");
+    await screenshot(bob, "4-call-phone-media");
   }
 
   // Ada's camera off, then her microphone.
@@ -196,6 +224,9 @@ try {
 } catch (e) {
   failed = true;
   console.error(e);
+  for (const [name, page] of [["Ada", globalThis.adaPage], ["Bob", globalThis.bobPage]]) {
+    if (page?.logs.length) console.error(`--- ${name}'s console ---\n  ${page.logs.slice(-40).join("\n  ")}`);
+  }
   console.error(`--- wrangler ---\n${worker.log()}`);
 } finally {
   await chrome.stop();

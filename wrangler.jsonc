@@ -27,7 +27,7 @@
     // The name on the page and in the browser tab.
     "MEET_TITLE": "Meet",
     // The buttons' colour, as #rgb or #rrggbb.
-    "MEET_ACCENT": "#4f6bed",
+    "MEET_ACCENT": "#1768ee",
     // Which parts of the call are on: any of chat, screen, hand, or "none".
     "MEET_FEATURES": "chat,screen,hand",
     // Who may start a call: "open" (anyone), "key" (people who know
