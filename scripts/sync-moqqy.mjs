@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Keeps public/moqqy a byte-for-byte copy of moqqy's browser client
-// (web/public/js/moqqy in github.com/dineshadhi/moqqy, including meet/,
+// (web/src in github.com/dineshadhi/moqqy, including meet/,
 // the video call library this app is built on) at one commit.
 //
 //   node scripts/sync-moqqy.mjs <moqqy checkout> [--path <dir>]
@@ -21,7 +21,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const VENDOR = join(ROOT, "public", "moqqy");
 const MANIFEST = join(VENDOR, "VENDOR.json");
 const REPOSITORY = "dineshadhi/moqqy";
-const DEFAULT_PATH = "web/public/js/moqqy";
+const DEFAULT_PATH = "web/src";
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 

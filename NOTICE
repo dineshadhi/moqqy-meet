@@ -2,7 +2,7 @@ moqqy-meet
 Copyright the moqqy authors.
 
 public/moqqy/ is a copy of the browser client in moqqy
-(https://github.com/dineshadhi/moqqy, web/public/js/moqqy), including its
-meet library, and public/layout.js is moqqy's web/public/meet/fit.js. Both
+(https://github.com/dineshadhi/moqqy, web/src), including its
+meet library, and public/layout.js is moqqy's site/public/meet/fit.js. Both
 are under the same license as this project: MIT or Apache-2.0, at your
 choice.

@@ -7,7 +7,7 @@
 //
 // In your Worker:
 //
-//   import { MeetRoom, createMeetHandler } from "./js/moqqy/meet/server/cloudflare.js";
+//   import { MeetRoom, createMeetHandler } from "moqqy-web/meet/server/cloudflare.js";
 //   export { MeetRoom };
 //   const meet = createMeetHandler({ relayUrl: (env) => env.MOQ_RELAY_URL });
 //   export default {

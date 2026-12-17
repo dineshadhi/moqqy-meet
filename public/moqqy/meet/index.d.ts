@@ -1,4 +1,4 @@
-// Types for moqqy meet (/js/moqqy/meet/index.js): video calls in the
+// Types for moqqy meet (web/src/meet/index.js): video calls in the
 // browser over Media over QUIC.
 //
 // Copyright the moqqy authors. Licensed under MIT OR Apache-2.0.
