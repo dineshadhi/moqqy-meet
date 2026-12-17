@@ -1,0 +1,22 @@
+{
+  "name": "moqqy-meet",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Video calls you deploy to your own Cloudflare account and set up with a few settings, built on moqqy's Media over QUIC meet library.",
+  "type": "module",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dineshadhi/moqqy-meet.git"
+  },
+  "scripts": {
+    "dev": "npx -y wrangler@4 dev",
+    "test": "node --test",
+    "vendor:check": "node scripts/sync-moqqy.mjs --check",
+    "vendor:sync": "node scripts/sync-moqqy.mjs",
+    "e2e": "node e2e/worker.mjs && node e2e/app.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

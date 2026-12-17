@@ -1,0 +1,204 @@
+// moqqy-meet in headless Chrome: two people in one call.
+//
+// Runs the app under `wrangler dev` (the real Worker and room
+// Durable Object), then:
+//
+//   1. Ada starts a call from the home page and joins it.
+//   2. Bob opens the call's link on a phone-sized screen, sees Ada is
+//      there, and joins.
+//   3. Each sees the other's tile; chat goes both ways; Ada's camera off,
+//      microphone off and Bob's raised hand show on the other side.
+//   4. With MOQ_RELAY_URL set (a draft-18 relay with its token), media
+//      over MoQ too: each decodes the other's video and plays their audio,
+//      and Ada's camera off and on again is a new run that Bob picks up.
+//   5. Bob leaves; Ada's grid drops him and the chat says he left.
+//
+// Screenshots of each step go to the directory given (default
+// ./e2e-screenshots).
+//
+//   node e2e/app.mjs [screenshot directory]
+//
+// Optional: CHROME (browser path), WRANGLER, MOQ_RELAY_URL.
+//
+// Copyright the moqqy authors. Licensed under MIT OR Apache-2.0.
+
+import { mkdir, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { sleep, startChrome, waitFor } from "./chrome.mjs";
+import { startWorker } from "./wrangler.mjs";
+
+const OUT = resolve(process.argv[2] || "e2e-screenshots");
+const DESKTOP = { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false };
+const PHONE = { width: 390, height: 844, deviceScaleFactor: 2, mobile: true };
+
+const log = (...args) => console.log(`[app ${new Date().toISOString().slice(11, 19)}]`, ...args);
+
+await mkdir(OUT, { recursive: true });
+const worker = await startWorker();
+const MEDIA = worker.media;
+const chrome = await startChrome(["--hide-scrollbars"]);
+let failed = false;
+
+async function screenshot(page, name) {
+  const shot = await page.send("Page.captureScreenshot", { format: "png" });
+  await writeFile(join(OUT, `${name}.png`), Buffer.from(shot.data, "base64"));
+}
+
+async function openPage(url, size) {
+  const page = await chrome.open("about:blank");
+  await page.send("Page.enable");
+  await page.send("Emulation.setDeviceMetricsOverride", size);
+  await page.send("Page.navigate", { url });
+  await waitFor(`${url} to load`, () => page.eval(() => document.readyState === "complete" && !!window.meetApp).catch(() => false));
+  return page;
+}
+
+const state = (page) => page.eval(() => window.meetApp.state());
+const click = (page, id) => page.eval((id) => document.getElementById(id).click(), id);
+const type = (page, id, value) =>
+  page.eval(
+    ([id, value]) => {
+      const input = document.getElementById(id);
+      input.value = value;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    },
+    [id, value],
+  );
+const peer = async (page, name) => (await state(page)).peers.find((p) => p.name === name);
+
+try {
+  const BASE = worker.base;
+  log(`Worker up at ${BASE}; media over MoQ ${MEDIA ? "on" : "off (no MOQ_RELAY_URL)"}`);
+
+  // 1. Ada starts a call.
+  const ada = await openPage(`${BASE}/`, DESKTOP);
+  await screenshot(ada, "1-home-desktop");
+  await click(ada, "home-new");
+  await waitFor("Ada's setup", async () => (await state(ada)).view === "setup");
+  await type(ada, "setup-name", "Ada Lovelace");
+  await click(ada, "setup-go");
+  const adaIn = await waitFor("Ada in the call", async () => {
+    const s = await state(ada);
+    return s.view === "call" && s.connected && s.self?.cam ? s : null;
+  }, 60_000);
+  const code = adaIn.code;
+  log(`call ${code}; Ada is ${adaIn.self.id}`);
+  if (!/^[a-hjkmnp-z]{3}-[a-hjkmnp-z]{3}-[a-hjkmnp-z]{3}$/.test(code)) throw new Error(`odd code ${code}`);
+  if ((await ada.eval(() => location.pathname)) !== `/r/${code}`) throw new Error("the address bar does not show the call");
+  if (!(await state(ada)).tiles.includes("self")) throw new Error("no tile for Ada herself");
+
+  // 2. Bob opens the link on a phone, typed in capitals with no dashes.
+  const bob = await openPage(`${BASE}/r/${code.replaceAll("-", "").toUpperCase()}`, PHONE);
+  await waitFor("Bob's setup", async () => (await state(bob)).view === "setup");
+  if ((await bob.eval(() => location.pathname)) !== `/r/${code}`) throw new Error("a typed code is not tidied in the address bar");
+  await waitFor("Bob sees Ada is there", () => bob.eval(() => /Ada Lovelace/.test(document.getElementById("setup-who").textContent)));
+  await type(bob, "setup-name", "Bob");
+  await screenshot(bob, "2-setup-phone");
+  await click(bob, "setup-go");
+  await waitFor("Bob in the call", async () => (await state(bob)).connected);
+
+  // 3. People, tiles, chat, toggles.
+  await waitFor("each sees the other", async () => (await peer(ada, "Bob")) && (await peer(bob, "Ada Lovelace")));
+  for (const [page, who] of [[ada, "Ada"], [bob, "Bob"]]) {
+    await waitFor(`${who}'s two tiles`, async () => (await state(page)).tiles.length === 2);
+    const size = await page.eval(() => {
+      const t = document.querySelector(".tile");
+      const s = document.getElementById("stage");
+      return { w: t.offsetWidth, h: t.offsetHeight, sw: s.clientWidth, sh: s.clientHeight };
+    });
+    if (size.w < 100 || size.h < 60) throw new Error(`${who}'s tiles are tiny: ${JSON.stringify(size)}`);
+    log(`${who}'s tiles are ${size.w}x${size.h} in a ${size.sw}x${size.sh} stage`);
+  }
+  await waitFor("join lines in the chat", async () => {
+    const names = (await state(ada)).chat.filter((m) => m.kind === "join").map((m) => m.name);
+    return names.includes("Ada Lovelace") && names.includes("Bob");
+  });
+  await type(bob, "chat-input", "Hi Ada!");
+  await bob.eval(() => document.getElementById("chat-form").requestSubmit());
+  await waitFor("Ada gets Bob's message", async () => (await state(ada)).chat.some((m) => m.kind === "text" && m.text === "Hi Ada!"));
+  await type(ada, "chat-input", "Hello Bob <b>not bold</b>");
+  await ada.eval(() => document.getElementById("chat-form").requestSubmit());
+  await waitFor("Bob gets Ada's reply", async () => (await state(bob)).chat.some((m) => m.text === "Hello Bob <b>not bold</b>"));
+  if (await bob.eval(() => [...document.querySelectorAll("#chat-list li")].at(-1).querySelectorAll("b").length !== 1)) throw new Error("chat text was read as HTML");
+
+  if (MEDIA) {
+    // 4. Media over MoQ, both ways.
+    await waitFor(
+      "video and audio both ways",
+      async () => {
+        const [a, b] = [await peer(bob, "Ada Lovelace"), await peer(ada, "Bob")];
+        log(`Bob←Ada video ${a?.video?.frames ?? "-"} audio ${a?.audio?.played ?? "-"}; Ada←Bob video ${b?.video?.frames ?? "-"} audio ${b?.audio?.played ?? "-"}`);
+        return a?.video?.frames > 10 && a?.audio?.played > 5 && b?.video?.frames > 10 && b?.audio?.played > 5;
+      },
+      90_000,
+    );
+    const a = await state(ada);
+    if (!a.namespace?.startsWith(`moqqy/meet/${code}/`)) throw new Error(`Ada publishes under ${a.namespace}`);
+    if (!a.self.sending.includes("audio") || !a.self.sending.includes("video")) throw new Error(`Ada sends ${a.self.sending}`);
+    log(`Ada publishes ${a.namespace} with tracks ${a.self.sending.join(", ")}`);
+    await screenshot(ada, "3-call-desktop");
+    await screenshot(bob, "4-call-phone");
+  } else {
+    await sleep(800);
+    await screenshot(ada, "3-call-desktop-no-media");
+    await screenshot(bob, "4-call-phone-no-media");
+  }
+
+  // Ada's camera off, then her microphone.
+  const firstRun = (await state(ada)).self.media?.video;
+  await click(ada, "ctl-cam");
+  await waitFor("Bob sees Ada's camera off", async () => (await peer(bob, "Ada Lovelace"))?.cam === false);
+  if (MEDIA) await waitFor("Bob stops Ada's video", async () => !(await peer(bob, "Ada Lovelace"))?.video);
+  await click(ada, "ctl-mic");
+  await waitFor("Bob sees Ada muted", async () => (await peer(bob, "Ada Lovelace"))?.mic === false);
+  await screenshot(bob, "5-ada-camera-off-phone");
+
+  // And back on: a new run of the same track.
+  await click(ada, "ctl-cam");
+  await click(ada, "ctl-mic");
+  await waitFor("Bob sees Ada's camera on", async () => (await peer(bob, "Ada Lovelace"))?.cam === true);
+  if (MEDIA) {
+    const run = await waitFor("a new video run", async () => {
+      const r = (await state(ada)).self.media?.video;
+      return r && r !== firstRun ? r : null;
+    });
+    log(`camera back on as run ${run} (was ${firstRun})`);
+    await waitFor("Bob decodes Ada's camera again", async () => (await peer(bob, "Ada Lovelace"))?.video?.frames > 5, 60_000);
+  }
+
+  // Bob raises his hand.
+  await click(bob, "ctl-hand");
+  await waitFor("Ada sees Bob's hand", async () => (await peer(ada, "Bob"))?.hand === true);
+
+  // 5. Bob leaves.
+  await click(bob, "ctl-leave");
+  await waitFor("Bob's end screen", async () => (await state(bob)).view === "end");
+  await screenshot(bob, "6-left-phone");
+  await waitFor("Ada's grid drops Bob", async () => {
+    const s = await state(ada);
+    return s.peers.length === 0 && s.tiles.length === 1;
+  });
+  await waitFor("'Bob left' in the chat", async () => (await state(ada)).chat.some((m) => m.kind === "leave" && m.name === "Bob"), 45_000);
+  await screenshot(ada, "7-after-leave-desktop");
+
+  // A call that was never made.
+  const nobody = await openPage(`${BASE}/r/abc-def-ghj`, DESKTOP);
+  await waitFor("not found", async () => (await state(nobody)).view === "end");
+
+  for (const [name, page] of [["Ada", ada], ["Bob", bob]]) {
+    const errors = page.logs.filter((l) => /^(error|exception)/.test(l));
+    if (errors.length) {
+      log(`${name}'s console:\n  ${errors.join("\n  ")}`);
+      throw new Error(`${name}'s page logged errors`);
+    }
+  }
+  log("ok");
+} catch (e) {
+  failed = true;
+  console.error(e);
+  console.error(`--- wrangler ---\n${worker.log()}`);
+} finally {
+  await chrome.stop();
+  await worker.stop();
+}
+process.exit(failed ? 1 : 0);

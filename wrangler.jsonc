@@ -1,0 +1,51 @@
+// moqqy-meet on Cloudflare: the page in ./public, the call routes at
+// /api/meet backed by one Durable Object per call, and /api/config.
+//
+//   npx wrangler dev        run it locally (chat and people only, unless MOQ_RELAY_URL is set)
+//   npx wrangler deploy     deploy it to your own Cloudflare account
+//
+// README.md lists every setting. Change the "vars" below, or set them in
+// the Cloudflare dashboard; secrets go in with `npx wrangler secret put`.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "moqqy-meet",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    // /r/<code> and any other page path serve index.html.
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // One Durable Object per call. SQLite-backed, so it runs on the free plan.
+  "durable_objects": {
+    "bindings": [{ "name": "MEET_ROOM", "class_name": "MeetRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MeetRoom"] }],
+  "vars": {
+    // The name on the page and in the browser tab.
+    "MEET_TITLE": "Meet",
+    // The buttons' colour, as #rgb or #rrggbb.
+    "MEET_ACCENT": "#4f6bed",
+    // Which parts of the call are on: any of chat, screen, hand, or "none".
+    "MEET_FEATURES": "chat,screen,hand",
+    // Who may start a call: "open" (anyone), "key" (people who know
+    // MEET_CREATE_KEY) or "turnstile" (a Cloudflare Turnstile check).
+    // Leave it empty to pick from the secrets that are set.
+    "MEET_CREATE": "",
+    // The Turnstile widget's site key, for MEET_CREATE "turnstile".
+    "TURNSTILE_SITE_KEY": "",
+    // The most people in one call; 0 for no limit.
+    "MEET_MAX_PARTICIPANTS": "0",
+    // Where calls live on the relay: <prefix>/<call code>/<person>.
+    "MEET_NAMESPACE_PREFIX": "moqqy/meet"
+  }
+  // Secrets (npx wrangler secret put NAME, or .dev.vars for wrangler dev):
+  //   MOQ_RELAY_URL         the Media over QUIC relay people send pictures and
+  //                         sound through, with its token, like
+  //                         https://draft-18.cloudflare.mediaoverquic.com/<token>.
+  //                         Without it calls have chat and the people list only.
+  //   MEET_CREATE_KEY       the key for MEET_CREATE "key"
+  //   TURNSTILE_SECRET_KEY  the Turnstile secret, for MEET_CREATE "turnstile"
+}
