@@ -97,14 +97,16 @@ The rest of this file is about deploying the example app.
    for you.
 3. **Paste your token** into the empty `MOQ_RELAY_URL` field. The token alone is enough; the
    whole URL, `https://draft-18.cloudflare.mediaoverquic.com/<token>`, works
-   too. Change the title or colour on the same page if you like, then
-   deploy.
-4. **Open the `*.workers.dev` address** Cloudflare shows you and start a
-   call.
+   too.
+4. **Type a key** into `MEET_CREATE_KEY`. People type it to start a call;
+   anyone with a call's link can still join. Change the title or colour on
+   the same page if you like, then deploy.
+5. **Open the `*.workers.dev` address** Cloudflare shows you and start a
+   call with your key.
 
 Every push to your copy deploys again, through Cloudflare's Workers Builds.
-Anyone who can open the page can start a call until you choose otherwise
-([below](#who-may-start-a-call)).
+Only people with the key can start a call, so strangers cannot run calls on
+your relay ([other choices below](#who-may-start-a-call)).
 
 What the button does for you: the Worker, the Durable Object and its
 migration, the settings with their defaults, the build and deploy on every
@@ -184,7 +186,7 @@ the dashboard, as a secret). After a change, deploy again.
 | `MEET_TITLE` | var | The name on the page and in the browser tab (60 characters at most) | `Moqqy Meet` |
 | `MEET_ACCENT` | var | The buttons' colour, `#rgb` or `#rrggbb` | `#1768ee` |
 | `MEET_FEATURES` | var | Which parts of the call are on: any of `chat`, `screen`, `hand`, comma-separated, or `none` | all three |
-| `MEET_CREATE` | var | Who may start a call: `open`, `key` or `turnstile` (see below) | picked from the secrets |
+| `MEET_CREATE` | var | Who may start a call: `open`, `key` or `turnstile` (see below) | picked from the secrets; nobody without one |
 | `MEET_CREATE_KEY` | secret | The key people type to start a call, for `key` | |
 | `TURNSTILE_SITE_KEY` | var | Your Turnstile widget's site key, for `turnstile` | |
 | `TURNSTILE_SECRET_KEY` | secret | Its secret key, for `turnstile` | |
@@ -199,8 +201,9 @@ page.
 ### Who may start a call
 
 Joining a call only takes its link or code. Starting one is what you
-control with `MEET_CREATE`. A new deploy is `open`, so it works straight
-away; pick one of the others before you share the address widely.
+control with `MEET_CREATE`. Every call uses your relay token, so a new
+deploy is never open by itself: with the Deploy to Cloudflare button you set
+a key, and with nothing set nobody can start a call.
 
 - `open`: anyone who can open the page.
 - `key`: people who type the key you set in `MEET_CREATE_KEY`. Good for a
@@ -213,22 +216,28 @@ away; pick one of the others before you share the address widely.
   as the `TURNSTILE_SECRET_KEY` secret.
 
 Leave `MEET_CREATE` empty and it follows the secrets you set: both Turnstile
-keys mean `turnstile`, a create key means `key`, neither means `open`. If you
+keys mean `turnstile`, a create key means `key`, and neither means nobody can
+start a call (`open` has to be set on purpose). If you
 set `MEET_CREATE` to `key` or `turnstile` but its secret is missing, nobody
 can start a call until you add it; it does not quietly fall back to open.
 
 ### What to know about the relay token
 
 Everyone in a call is handed `MOQ_RELAY_URL` so their browser can reach the
-relay, so anyone in a call can copy the token out. Use a token you are happy
-to share with the people in your calls, and replace it (`wrangler secret
-put MOQ_RELAY_URL`) if it gets out. Relay traffic and Durable Object use are
-billed to the accounts they belong to.
+relay, so anyone in a call can copy the token out, and a relay token works
+for every call on that relay. That is why pictures and sound are encrypted
+end to end: each call's Durable Object hands the people in it their own
+media key, and makes a new one when someone is removed, so a copied token
+cannot watch another call or send pictures into it. What a token holder can
+still do is see that calls exist and use your relay's bandwidth, so replace
+the token (`wrangler secret put MOQ_RELAY_URL`) if it gets out. Relay
+traffic and Durable Object use are billed to the accounts they belong to.
 
 ## Run it locally
 
 ```sh
-cp .dev.vars.example .dev.vars   # then put your relay token in it, or leave it for chat only
+cp .dev.vars.example .dev.vars   # then put your relay token in it (or leave it for chat only),
+                                 # and a MEET_CREATE_KEY, or MEET_CREATE=open to try it out
 npm run dev
 ```
 
@@ -246,7 +255,7 @@ This runs the Worker and the real Durable Object under `wrangler dev` at
 | `worker/index.js` | The Worker: `/api/config`, the call routes at `/api/meet`, and the page for every other path |
 | `worker/config.js` | Reads the settings from the Worker's variables and decides who may start a call |
 | `wrangler.jsonc` | The Worker's config, with every variable and its default |
-| `.dev.vars.example` | The secret the Deploy to Cloudflare button asks for, and a start for `.dev.vars` |
+| `.dev.vars.example` | The secrets the Deploy to Cloudflare button asks for, and a start for `.dev.vars` |
 | `package.json` | `npm run dev`, `npm run deploy`, the tests, and under `cloudflare.bindings` the text the deploy page shows for each setting |
 | `test/` | Unit tests (`npm test`): the settings, the Worker routes and the room Durable Object under Node |
 | `e2e/worker.mjs` | The Worker under `wrangler dev` with a deployment's settings, joined by Room clients from Node |

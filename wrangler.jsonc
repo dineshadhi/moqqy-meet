@@ -39,7 +39,8 @@
     "MEET_FEATURES": "chat,screen,hand",
     // Who may start a call: "open" (anyone), "key" (people who know
     // MEET_CREATE_KEY) or "turnstile" (a Cloudflare Turnstile check).
-    // Leave it empty to pick from the secrets that are set.
+    // Leave it empty to pick from the secrets that are set; with none set,
+    // nobody can start a call. "open" has to be asked for.
     "MEET_CREATE": "",
     // The Turnstile widget's site key, for MEET_CREATE "turnstile".
     "TURNSTILE_SITE_KEY": "",

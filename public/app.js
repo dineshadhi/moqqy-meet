@@ -258,8 +258,30 @@ function cameraConstraints() {
   return { ...CAMERA_CONSTRAINTS, width: { ideal: size.width }, height: { ideal: size.height } };
 }
 
-/** Opens what is switched on. */
-async function openDevices() {
+/**
+ * Opens what is switched on. Calls run one after another, and Join waits
+ * for any still running, so a call is never joined while the camera or
+ * microphone is still opening (or waiting on the browser's permission
+ * prompt): those would then never be sent.
+ */
+let devicesQueue = Promise.resolve();
+let devicesOpening = 0;
+function openDevices() {
+  devicesOpening++;
+  const run = devicesQueue.then(openDevicesNow, openDevicesNow).finally(() => devicesOpening--);
+  devicesQueue = run.catch(() => {});
+  return run;
+}
+
+/** Waits for devices still opening, saying so on the setup page. */
+async function devicesSettled() {
+  if (!devicesOpening) return;
+  setStatus($("setup-status"), "Waiting for your camera and microphone…");
+  await devicesQueue;
+  setStatus($("setup-status"), "");
+}
+
+async function openDevicesNow() {
   if (!supported.devices) {
     local.camError = local.micError = "This browser cannot use a camera or microphone here.";
     return;
@@ -580,6 +602,7 @@ $("setup-form").onsubmit = async (e) => {
   const go = $("setup-go");
   go.disabled = true;
   try {
+    await devicesSettled();
     if (creating) {
       code = await createMeeting();
       creating = false;
@@ -657,7 +680,8 @@ async function joinCall(name) {
   room.localParticipant.on("updated", () => syncLocal());
   room.on("message", (m) => addChat(m, true));
   room.on("error", (e) => {
-    if (e.reason === "track" || e.reason === "device") toast(e.message);
+    if (e.reason === "track" || e.reason === "device" || e.reason === "media-key") toast(e.message);
+    else if (e.reason === "rate-limited") toast("Slow down a little: some of your messages were not sent.");
     else console.warn("meet:", e.message);
   });
 

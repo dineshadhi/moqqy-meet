@@ -34,7 +34,7 @@ const PHONE = { width: 390, height: 844, deviceScaleFactor: 2, mobile: true };
 const log = (...args) => console.log(`[app ${new Date().toISOString().slice(11, 19)}]`, ...args);
 
 await mkdir(OUT, { recursive: true });
-const worker = await startWorker();
+const worker = await startWorker({ vars: { MEET_CREATE: "open" } });
 const MEDIA = worker.media;
 const chrome = await startChrome(["--hide-scrollbars"]);
 let failed = false;
