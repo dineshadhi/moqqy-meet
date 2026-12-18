@@ -21,6 +21,7 @@
 
 import { Room, isMediaSupported, openCamera, openMicrophone, openScreen, parseCode, CAMERA_CONSTRAINTS } from "./moqqy/meet/index.js";
 import { fitTiles } from "./layout.js";
+import { checkRelay } from "./relay-check.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -456,8 +457,30 @@ function randomGuestName() {
 
 const guestName = randomGuestName();
 
+// Before joining, check that this network lets QUIC through to the relay,
+// and say so loudly if not: the room would work, the picture and sound not.
+let relayCheck = 0;
+async function checkNetwork() {
+  const warning = $("setup-relay");
+  if (!supported.media || !config.media || !config.relayOrigin) return (warning.hidden = true);
+  const run = ++relayCheck;
+  const retry = $("setup-relay-retry");
+  retry.disabled = true;
+  retry.textContent = "Checking…";
+  const result = await checkRelay(config.relayOrigin);
+  if (run !== relayCheck) return;
+  retry.disabled = false;
+  retry.textContent = "Check again";
+  warning.hidden = result !== "blocked";
+}
+$("setup-relay-retry").onclick = () => checkNetwork();
+window.addEventListener("online", () => {
+  if (!$("view-setup").hidden) checkNetwork();
+});
+
 async function enterSetup() {
   show("setup");
+  checkNetwork();
   $("setup-eyebrow").textContent = creating ? "New meeting" : `Meeting ${code}`;
   $("setup-title").textContent = creating ? "Get ready to start" : "Ready to join?";
   $("setup-go").textContent = creating ? "Create and join" : "Join now";
@@ -684,6 +707,9 @@ function syncConnectionStatus() {
     status = ["recovering", "Reconnecting to the call", "Waiting for your network connection."];
   } else if (signaling !== "connected") {
     status = ["joining", "Joining the call", "Connecting to the meeting room."];
+  } else if (media === "failed") {
+    status = ["failed", "Others can't see or hear you",
+      "Your network isn't letting the call's video through. It may block QUIC (UDP port 443). Try mobile data or another Wi-Fi, or turn off your VPN. Still trying…"];
   } else if (media === "reconnecting") {
     status = ["recovering", "Restoring audio and video", "You’re still in the call."];
   } else if (media === "connecting" || (media === "off" && room.relay && room.mediaSupported)) {
@@ -695,6 +721,7 @@ function syncConnectionStatus() {
   const banner = $("call-banner");
   if (banner.dataset.state === state && $("connection-title").textContent === title) return;
   banner.dataset.state = state;
+  banner.setAttribute("role", state === "failed" ? "alert" : "status");
   $("connection-title").textContent = title;
   $("connection-detail").textContent = detail;
 }
@@ -962,7 +989,6 @@ function syncPeer(p, isNew = false) {
 // A live track can still display its last frame after packets stop arriving.
 const tileProgress = new WeakMap();
 function showMediaWait(tile, track, expected, label) {
-  const waiting = tile.querySelector(".tile-waiting");
   let message = "";
   if (expected) {
     const count = track.stats?.received;
@@ -979,12 +1005,52 @@ function showMediaWait(tile, track, expected, label) {
   } else {
     tileProgress.delete(tile);
   }
+  setWaiting(tile, message);
+}
+
+function setWaiting(tile, message) {
+  const waiting = tile.querySelector(".tile-waiting");
   if (waiting.hidden === !message && waiting.lastElementChild.textContent === message) return;
   waiting.lastElementChild.textContent = message;
   waiting.hidden = !message;
 }
 
+/**
+ * Why nobody can see or hear someone right now, as [kind, text], or null.
+ * Their room connection dropped (away), or they are in the room but their
+ * own connection to the relay is not up. An older client reports nothing.
+ */
+function peerProblem(p) {
+  if (p.isAway) return ["away", "Reconnecting…"];
+  if (!room?.relay) return null;
+  switch (p.mediaState) {
+    case "failed":
+      return ["failed", "Can't connect audio and video"];
+    case "unsupported":
+      return ["failed", "Their browser can't send audio or video"];
+    case "off":
+    case "connecting":
+      return ["connecting", "Connecting audio and video…"];
+    case "reconnecting":
+      return ["connecting", "Reconnecting audio and video…"];
+    default:
+      return null;
+  }
+}
+
 function syncPeerMediaWait({ p, tile, screenTile }) {
+  const problem = peerProblem(p);
+  for (const t of [tile, screenTile]) {
+    if (!t) continue;
+    if (problem) t.dataset.peer = problem[0];
+    else delete t.dataset.peer;
+  }
+  if (problem) {
+    tileProgress.delete(tile);
+    setWaiting(tile, problem[1]);
+    if (screenTile) setWaiting(screenTile, problem[1]);
+    return;
+  }
   const canReceive = !!(room?.mediaSupported && room.relay);
   const camera = p.isCameraEnabled;
   showMediaWait(tile, camera ? p.videoTrack : p.audioTrack,
@@ -1392,7 +1458,9 @@ function renderPeople() {
   const people = [];
   const me = room?.localParticipant;
   if (me) people.push({ id: me.id ?? "self", name: me.name, hand: me.handRaised, screen: !!local.screen, mic: local.micOn && !!local.mic, cam: local.camOn && !!local.cam, you: true });
-  for (const { p } of call.peers.values()) people.push({ id: p.id, name: p.name, hand: p.handRaised, screen: !!p.media?.screen, mic: p.isMicrophoneEnabled, cam: p.isCameraEnabled });
+  for (const { p } of call.peers.values()) {
+    people.push({ id: p.id, name: p.name, hand: p.handRaised, screen: !!p.media?.screen, mic: p.isMicrophoneEnabled, cam: p.isCameraEnabled, problem: peerProblem(p) });
+  }
   $("people-count").textContent = String(people.length || 1);
   list.replaceChildren(
     ...people.map((p) => {
@@ -1402,6 +1470,7 @@ function renderPeople() {
       avatar.append(el("span", "", initials(p.name)));
       const name = el("span", "person-name", p.name);
       if (p.you) name.append(el("small", "", " (you)"));
+      if (p.problem) name.append(el("span", `person-note ${p.problem[0]}`, p.problem[1]));
       const state = el("span", "person-state");
       if (p.hand) {
         const svg = icon("hand");
