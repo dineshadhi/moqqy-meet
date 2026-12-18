@@ -132,13 +132,13 @@ try {
   const code = adaIn.code;
   log(`call ${code}; Ada is ${adaIn.self.id}`);
   if (!/^[a-hjkmnp-z]{3}-[a-hjkmnp-z]{3}-[a-hjkmnp-z]{3}$/.test(code)) throw new Error(`odd code ${code}`);
-  if ((await ada.eval(() => location.pathname)) !== `/r/${code}`) throw new Error("the address bar does not show the call");
+  if ((await ada.eval(() => location.pathname)) !== `/join/${code}`) throw new Error("the address bar does not show the call");
   if (!(await state(ada)).tiles.includes("self")) throw new Error("no tile for Ada herself");
 
   // 2. Bob opens the link on a phone, typed in capitals with no dashes.
   const bob = (globalThis.bobPage = await openPage(`${BASE}/r/${code.replaceAll("-", "").toUpperCase()}`, PHONE));
   await waitFor("Bob's setup", async () => (await state(bob)).view === "setup");
-  if ((await bob.eval(() => location.pathname)) !== `/r/${code}`) throw new Error("a typed code is not tidied in the address bar");
+  if ((await bob.eval(() => location.pathname)) !== `/join/${code}`) throw new Error("an old /r/ link with a typed code is not tidied to /join/ in the address bar");
   await waitFor("Bob sees Ada is there", () => bob.eval(() => /Ada Lovelace/.test(document.getElementById("setup-who").textContent)));
   await type(bob, "setup-name", "Bob");
   await screenshot(bob, "2-setup-phone");

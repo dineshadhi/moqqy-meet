@@ -117,7 +117,8 @@ try {
 
   await ada.leave();
   assert.equal((await fetch(`${base}/api/nothing`)).status, 404);
-  assert.match(await (await fetch(`${base}/r/abc-def-ghj`)).text(), /<title>/, "call links serve the page");
+  assert.match(await (await fetch(`${base}/join/abc-def-ghj`)).text(), /<title>/, "call links serve the page");
+  assert.match(await (await fetch(`${base}/r/abc-def-ghj`)).text(), /<title>/, "old call links serve the page");
   assert.equal((await fetch(`${base}/moqqy/meet/server/core.js`)).headers.get("content-type")?.includes("javascript"), false, "server code is not served");
 
   console.log("ok: settings, starting a call with a key, the size limit, people, chat, signals and leaving work against the Durable Object");

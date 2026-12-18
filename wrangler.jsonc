@@ -5,8 +5,8 @@
 //   npx wrangler deploy     deploy it to your own Cloudflare account
 //
 // The Deploy to Cloudflare button in README.md reads this file too: it makes
-// the Durable Object and asks for the relay token in .dev.vars.example.
-// package.json "cloudflare.bindings" describes it on that page.
+// the Durable Object, asks for the relay token in .dev.vars.example and
+// offers the title below. package.json "cloudflare.bindings" describes them.
 //
 // README.md lists every setting. Set them in the Cloudflare dashboard or add
 // a "vars" block here; secrets go in with `npx wrangler secret put`.
@@ -18,7 +18,7 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    // /r/<code> and any other page path serve index.html.
+    // /join/<code> (and old /r/<code> links) and any other page path serve index.html.
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
@@ -29,11 +29,15 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MeetRoom"] }],
   // Logs in the dashboard, for when a call will not start.
   "observability": { "enabled": true },
-  // No "vars" here on purpose: every setting has a default in
-  // worker/config.js, so the Deploy to Cloudflare page asks only for the
-  // relay token. Settings you add later in the dashboard (Settings >
+  // Only the title is here, so the Deploy to Cloudflare page offers just it
+  // and the relay token. Every other setting has a default in
+  // worker/config.js; settings you add later in the dashboard (Settings >
   // Variables and Secrets) stay there across deploys.
-  "keep_vars": true
+  "keep_vars": true,
+  "vars": {
+    // The name on the page and in the browser tab.
+    "MEET_TITLE": "Moqqy Meet"
+  }
   // Secrets (npx wrangler secret put NAME, or .dev.vars for wrangler dev):
   //   MOQ_RELAY_URL         the Media over QUIC relay people send pictures and
   //                         sound through, with its token, like

@@ -95,9 +95,11 @@ The rest of this file is about deploying the example app.
    Sign in and pick a name. Cloudflare copies this repository into your
    GitHub or GitLab account and creates the Worker and its Durable Object
    for you.
-3. **Paste your relay token** into `MOQ_RELAY_URL`, the one field the page
-   asks for, then deploy. The token alone is enough; the whole URL,
-   `https://draft-18.cloudflare.mediaoverquic.com/<token>`, works too.
+3. **Paste your relay token** into `MOQ_RELAY_URL`, then deploy. The token
+   alone is enough; the whole URL,
+   `https://draft-18.cloudflare.mediaoverquic.com/<token>`, works too. The
+   page also offers `MEET_TITLE`, the name on your page; keep `Moqqy Meet`
+   or type your own.
 4. **Open the `*.workers.dev` address** Cloudflare shows you and start a
    call.
 
@@ -127,9 +129,10 @@ the DNS record and the certificate. To keep it in code instead, add this to
 ### Change settings later
 
 Open the Worker in the dashboard, then **Settings > Variables and Secrets**,
-and add or change any setting from [Settings](#settings): a title, a colour,
-who may start calls, and so on. Settings and secrets you set there stay
-across deploys (`wrangler.jsonc` has `"keep_vars": true`).
+and add or change any setting from [Settings](#settings): a colour, who may
+start calls, and so on. Settings and secrets you set there stay across
+deploys (`wrangler.jsonc` has `"keep_vars": true`). The title is the one
+setting kept in `wrangler.jsonc`, so change it there in your copy and push.
 
 ### With Wrangler
 
@@ -249,7 +252,7 @@ This runs the Worker and the real Durable Object under `wrangler dev` at
 | `docs/api.md` | The library's API reference |
 | `worker/index.js` | The Worker: `/api/config`, the call routes at `/api/meet`, and the page for every other path |
 | `worker/config.js` | Reads the settings from the Worker's variables and decides who may start a call |
-| `wrangler.jsonc` | The Worker's config: the Durable Object and the page's files; settings keep their defaults from `worker/config.js` |
+| `wrangler.jsonc` | The Worker's config: the Durable Object, the page's files and the title; other settings keep their defaults from `worker/config.js` |
 | `.dev.vars.example` | The secrets the Deploy to Cloudflare button asks for, and a start for `.dev.vars` |
 | `package.json` | `npm run dev`, `npm run deploy`, the tests, and under `cloudflare.bindings` the text the deploy page shows for each setting |
 | `test/` | Unit tests (`npm test`): the settings, the Worker routes and the room Durable Object under Node |

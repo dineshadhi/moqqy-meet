@@ -125,6 +125,8 @@
 .setup-who { min-height: 1.5em; margin: 0 0 1.5rem; color: var(--text-2); }
 .setup-side .button.big { width: 100%; margin-top: 0.35rem; }
 .setup-note { margin: 0.6rem 0 0; font-size: 0.86rem; color: var(--text-3); }
+.field-note { font-size: 0.8rem; line-height: 1.35; color: var(--amber); }
+.field-note[hidden] { display: none; }
 /* The relay check before joining failed: hard to miss on purpose. */
 .relay-warning {
   margin: 0 0 1.1rem; padding: 1rem 1.1rem 1.1rem 3.1rem; position: relative;
