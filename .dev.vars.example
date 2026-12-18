@@ -1,13 +1,9 @@
-# The secrets the Deploy to Cloudflare button asks for, and the ones
-# `npm run dev` reads from .dev.vars (copy this file to .dev.vars).
+# The two secrets the Deploy to Cloudflare button asks for, and a start for
+# .dev.vars when you run `npm run dev` (copy this file to .dev.vars).
 #
-# Your MoQ relay token, or the whole relay URL with it. Make a relay in the
-# Cloudflare dashboard under Media > Realtime > MoQ Relay and copy its
-# publish and subscribe token. Leave the value empty for chat-only calls.
+# Your MoQ relay token: make a relay in the Cloudflare dashboard under
+# Media > Realtime > MoQ Relay and copy its publish and subscribe token.
 MOQ_RELAY_URL=
 #
-# A key people type to start a call (anyone with a call's link can still
-# join it). Every call uses your relay, so set one. Left empty, nobody can
-# start a call until you set it, or set the MEET_CREATE variable to "open"
-# (for trying it out locally, add MEET_CREATE=open to .dev.vars).
+# The key people type to start a call. Anyone with a call's link can join.
 MEET_CREATE_KEY=

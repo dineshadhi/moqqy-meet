@@ -19,34 +19,13 @@
     "docs_url": "https://github.com/dineshadhi/moqqy-meet#readme",
     "bindings": {
       "MOQ_RELAY_URL": {
-        "description": "Your MoQ relay token, or the whole relay URL with it. Make a relay in the [Cloudflare dashboard](https://dash.cloudflare.com/) under Media > Realtime > MoQ Relay and paste its publish and subscribe token. Leave this field blank for chat-only calls. [How relays work](https://developers.cloudflare.com/moq/)."
-      },
-      "MEET_ROOM": {
-        "description": "One Durable Object per call. It keeps the list of who is in the call and the chat. Nothing to set."
-      },
-      "MEET_TITLE": {
-        "description": "The name on the page and in the browser tab."
-      },
-      "MEET_ACCENT": {
-        "description": "The buttons' colour, as #rgb or #rrggbb."
-      },
-      "MEET_FEATURES": {
-        "description": "Which parts of the call are on: any of chat, screen, hand, comma-separated, or none."
-      },
-      "MEET_CREATE": {
-        "description": "Who may start a call: open (anyone), key (people who know the MEET_CREATE_KEY secret) or turnstile (a [Turnstile](https://developers.cloudflare.com/turnstile/) check). Empty picks from the secrets: key if you set MEET_CREATE_KEY, and nobody until you set one. Every call uses your relay, so only choose open if you mean it."
+        "description": "Your MoQ relay token. Make a relay in the [Cloudflare dashboard](https://dash.cloudflare.com/) under **Media > Realtime > MoQ Relay** and paste its publish and subscribe token."
       },
       "MEET_CREATE_KEY": {
-        "description": "A key people type to start a call; anyone with a call's link can still join it. Leave it blank and nobody can start a call until you set it (or set MEET_CREATE to open)."
+        "description": "A key people type to start a call. Anyone with a call's link can join it without the key."
       },
-      "TURNSTILE_SITE_KEY": {
-        "description": "Optional. Your Turnstile widget's site key, for MEET_CREATE turnstile. Add its secret key later as the TURNSTILE_SECRET_KEY secret."
-      },
-      "MEET_MAX_PARTICIPANTS": {
-        "description": "The most people in one call. 0 means no limit."
-      },
-      "MEET_NAMESPACE_PREFIX": {
-        "description": "Where calls live on the relay: <prefix>/<call code>/<person>. Change it if several apps share one relay."
+      "MEET_ROOM": {
+        "description": "One Durable Object per call. Created for you."
       }
     }
   },

@@ -13,8 +13,8 @@
 //                   is in the same account. Unset: the workers.dev address.
 //   MEET_TITLE, MEET_ACCENT, MEET_FEATURES, MEET_CREATE, TURNSTILE_SITE_KEY,
 //   MEET_MAX_PARTICIPANTS, MEET_NAMESPACE_PREFIX
-//                   the settings in README.md. Each one that is set replaces
-//                   the value in wrangler.jsonc. MEET_CREATE defaults to
+//                   the settings in README.md. Each one that is set is set
+//                   on the Worker with this deploy. MEET_CREATE defaults to
 //                   "turnstile" here, so a deploy never lets anyone start
 //                   calls by accident; set it to "open" to allow that.
 //   MOQ_RELAY_URL, MEET_CREATE_KEY, TURNSTILE_SECRET_KEY

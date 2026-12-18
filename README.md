@@ -95,13 +95,12 @@ The rest of this file is about deploying the example app.
    Sign in and pick a name. Cloudflare copies this repository into your
    GitHub or GitLab account and creates the Worker and its Durable Object
    for you.
-3. **Paste your token** into the empty `MOQ_RELAY_URL` field. The token alone is enough; the
-   whole URL, `https://draft-18.cloudflare.mediaoverquic.com/<token>`, works
-   too.
-4. **Type a key** into `MEET_CREATE_KEY`. People type it to start a call;
-   anyone with a call's link can still join. Change the title or colour on
-   the same page if you like, then deploy.
-5. **Open the `*.workers.dev` address** Cloudflare shows you and start a
+3. **Fill in the two fields** the page asks for, then deploy:
+   - `MOQ_RELAY_URL`: your relay token. The token alone is enough; the whole
+     URL, `https://draft-18.cloudflare.mediaoverquic.com/<token>`, works too.
+   - `MEET_CREATE_KEY`: a key people type to start a call. Anyone with a
+     call's link can still join without it.
+4. **Open the `*.workers.dev` address** Cloudflare shows you and start a
    call with your key.
 
 Every push to your copy deploys again, through Cloudflare's Workers Builds.
@@ -109,10 +108,11 @@ Only people with the key can start a call, so strangers cannot run calls on
 your relay ([other choices below](#who-may-start-a-call)).
 
 What the button does for you: the Worker, the Durable Object and its
-migration, the settings with their defaults, the build and deploy on every
-push, and a `workers.dev` address with HTTPS. What is still yours to do: make
-the relay token (the button cannot make one), add your own domain, and pick
-who may start calls.
+migration, the build and deploy on every push, and a `workers.dev` address
+with HTTPS. Everything else starts with a default that works, and you can
+change it later ([Settings](#settings)). What is still yours to do: make the
+relay token (the button cannot make one) and, if you want, add your own
+domain.
 
 ### Your own domain
 
@@ -128,11 +128,10 @@ the DNS record and the certificate. To keep it in code instead, add this to
 
 ### Change settings later
 
-Secrets (`MOQ_RELAY_URL`, `MEET_CREATE_KEY`, `TURNSTILE_SECRET_KEY`) live in
-the Worker's **Settings > Variables and Secrets** and stay there across
-deploys. The other settings are the `"vars"` in `wrangler.jsonc`; each deploy
-sets them from that file, so change them in your copy of the repository and
-push. The full list is under [Settings](#settings).
+Open the Worker in the dashboard, then **Settings > Variables and Secrets**,
+and add or change any setting from [Settings](#settings): a title, a colour,
+who may start calls, and so on. Settings and secrets you set there stay
+across deploys (`wrangler.jsonc` has `"keep_vars": true`).
 
 ### With Wrangler
 
@@ -166,20 +165,21 @@ repository. Pull requests get a dry run. To use it in your own copy:
    or `MEET_CREATE_KEY`) as repository secrets too. Each deploy uploads the
    ones that are set as Worker secrets; ones that are not set keep their
    value in Cloudflare.
-4. Set any setting below as a repository variable of the same name. It
-   replaces the value in `wrangler.jsonc` for these deploys.
+4. Set any setting below as a repository variable of the same name. Each
+   deploy sets the ones that are set.
 
 Deploys from the workflow need a Turnstile check to start a call unless the
 `MEET_CREATE` variable says otherwise, so a deploy never opens your relay to
-anyone by accident. Because each deploy sets every variable, change settings
-in GitHub, not in the Cloudflare dashboard. Run the same deploy yourself with
+anyone by accident. A setting you set in GitHub wins over the dashboard on
+every deploy. Run the same deploy yourself with
 `node scripts/deploy.mjs` (`--dry-run` to bundle only).
 
 ## Settings
 
-Every setting is optional. Variables go in `wrangler.jsonc` under `"vars"`
-(or the dashboard); secrets go in with `npx wrangler secret put NAME` (or
-the dashboard, as a secret). After a change, deploy again.
+Every setting is optional and has a default. Set variables in the Worker's
+**Settings > Variables and Secrets** in the dashboard (or in a `"vars"` block
+in `wrangler.jsonc`); secrets go in the same dashboard page as a secret, or
+with `npx wrangler secret put NAME`.
 
 | Name | Kind | What it does | Default |
 | --- | --- | --- | --- |
@@ -252,7 +252,7 @@ This runs the Worker and the real Durable Object under `wrangler dev` at
 | `docs/api.md` | The library's API reference |
 | `worker/index.js` | The Worker: `/api/config`, the call routes at `/api/meet`, and the page for every other path |
 | `worker/config.js` | Reads the settings from the Worker's variables and decides who may start a call |
-| `wrangler.jsonc` | The Worker's config, with every variable and its default |
+| `wrangler.jsonc` | The Worker's config: the Durable Object and the page's files; settings keep their defaults from `worker/config.js` |
 | `.dev.vars.example` | The secrets the Deploy to Cloudflare button asks for, and a start for `.dev.vars` |
 | `package.json` | `npm run dev`, `npm run deploy`, the tests, and under `cloudflare.bindings` the text the deploy page shows for each setting |
 | `test/` | Unit tests (`npm test`): the settings, the Worker routes and the room Durable Object under Node |
