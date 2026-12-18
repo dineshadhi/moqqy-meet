@@ -19,9 +19,8 @@
 //
 // Copyright the moqqy authors. Licensed under MIT OR Apache-2.0.
 
-import { Room, isMediaSupported, openCamera, openMicrophone, openScreen, parseCode, CAMERA_CONSTRAINTS } from "./moqqy/meet/index.js";
+import { Room, isMediaSupported, openCamera, openMicrophone, openRelaySession, openScreen, parseCode, CAMERA_CONSTRAINTS } from "./moqqy/meet/index.js";
 import { fitTiles } from "./layout.js";
-import { checkRelay } from "./relay-check.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -114,6 +113,8 @@ let view = "home";
 
 function show(name) {
   view = name;
+  // A relay session opened on the joining page that the call did not take.
+  if (name !== "setup") dropPrejoin();
   for (const v of VIEWS) $(`view-${v}`).hidden = v !== name;
   // The library sections under the home view show only there.
   for (const node of document.querySelectorAll("[data-home]")) node.hidden = name !== "home";
@@ -479,21 +480,42 @@ function randomGuestName() {
 
 const guestName = randomGuestName();
 
-// Before joining, check that this network lets QUIC through to the relay,
-// and say so loudly if not: the room would work, the picture and sound not.
+// Before joining a meeting, open its real relay session: if it opens, the
+// call's video will get through; if not, say so loudly, since the room would
+// work and the picture and sound not. Joining hands the open session to the
+// call. A new meeting has no relay URL until it exists, so there the call's
+// own banner says so if the relay can't be reached.
+let prejoin = null;
 let relayCheck = 0;
+function dropPrejoin() {
+  prejoin?.close();
+  prejoin = null;
+}
 async function checkNetwork() {
   const warning = $("setup-relay");
-  if (!supported.media || !config.media || !config.relayOrigin) return (warning.hidden = true);
   const run = ++relayCheck;
+  dropPrejoin();
+  if (creating || !supported.media || !config.media) return (warning.hidden = true);
   const retry = $("setup-relay-retry");
+  const done = (blocked) => {
+    retry.disabled = false;
+    retry.textContent = "Check again";
+    warning.hidden = !blocked;
+  };
   retry.disabled = true;
   retry.textContent = "Checking…";
-  const result = await checkRelay(config.relayOrigin);
-  if (run !== relayCheck) return;
-  retry.disabled = false;
-  retry.textContent = "Check again";
-  warning.hidden = result !== "blocked";
+  let relay = null;
+  try {
+    relay = (await (await fetch(`/api/meet/${code}`)).json()).relay ?? null;
+  } catch {
+    // Unknown: say nothing rather than guess.
+  }
+  if (run !== relayCheck || view !== "setup") return;
+  if (!relay) return done(false);
+  const session = (prejoin = openRelaySession(relay, { timeoutMs: 10000 }));
+  const opened = await session.ready.then(() => true, () => false);
+  if (session !== prejoin) return;
+  done(!opened);
 }
 $("setup-relay-retry").onclick = () => checkNetwork();
 window.addEventListener("online", () => {
@@ -650,7 +672,8 @@ let clockTimer = 0;
 async function joinCall(name) {
   const size = cameraResolutions[resolution];
   const camera = size && { maxWidth: size.width, maxHeight: size.height, bitrate: size.bitrate };
-  room = new Room({ url: `/api/meet/${code}/ws`, name, camera });
+  room = new Room({ url: `/api/meet/${code}/ws`, name, camera, relaySession: prejoin });
+  prejoin = null; // the Room has it now
   const joiningRoom = room;
   room.on("connectionStateChanged", (state) => {
     syncConnectionStatus();

@@ -110,8 +110,6 @@ export function readConfig(env = {}) {
     maxParticipants: count(env.MEET_MAX_PARTICIPANTS, 0),
     namespacePrefix: prefix(env.MEET_NAMESPACE_PREFIX),
     relay: relay !== null,
-    // Only the address: the path holds the relay's token.
-    relayOrigin: relay ? new URL(relay).origin : "",
   };
 }
 
@@ -125,8 +123,6 @@ export function publicConfig(config) {
     turnstileSiteKey: config.create === "turnstile" ? config.turnstileSiteKey : "",
     maxParticipants: config.maxParticipants,
     media: config.relay,
-    // For the check before joining that the network lets QUIC through.
-    relayOrigin: config.relayOrigin,
   };
 }
 

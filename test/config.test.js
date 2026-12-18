@@ -18,7 +18,6 @@ test("with nothing set, a deployment is a Moqqy Meet with every feature where an
     maxParticipants: 0,
     namespacePrefix: "moqqy/meet",
     relay: false,
-    relayOrigin: "",
   });
 });
 
@@ -76,8 +75,6 @@ test("the page is told no secrets", () => {
   for (const secret of ["hunter2", "secret", "token"]) assert.ok(!text.includes(secret), `${secret} is not shown`);
   assert.equal(shown.turnstileSiteKey, "site");
   assert.equal(shown.media, true);
-  assert.equal(shown.relayOrigin, "https://relay.example", "the relay's address, without its token");
-  assert.equal(publicConfig(readConfig({ MOQ_RELAY_URL: "abc123" })).relayOrigin, "https://draft-18.cloudflare.mediaoverquic.com");
   assert.equal(publicConfig(readConfig({ ...env, MEET_CREATE: "key" })).turnstileSiteKey, "", "the site key only when Turnstile is the mode");
 });
 
