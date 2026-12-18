@@ -8,12 +8,12 @@ import { CLOUDFLARE_RELAY, FEATURES, TURNSTILE_ACTION, mayCreate, publicConfig, 
 const post = (body, headers = {}) =>
   new Request("https://meet.example/api/meet", { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
 
-test("with nothing set, a deployment is a Moqqy Meet with every feature where nobody can start a call", () => {
+test("with nothing set, a deployment is a Moqqy Meet with every feature where anyone can start a call", () => {
   assert.deepEqual(readConfig({}), {
     title: "Moqqy Meet",
     accent: "#1768ee",
     features: [...FEATURES],
-    create: "closed",
+    create: "open",
     turnstileSiteKey: "",
     maxParticipants: 0,
     namespacePrefix: "moqqy/meet",
@@ -56,8 +56,8 @@ test("features: a list, unknown names ignored, or none", () => {
 
 test("who may start a call follows MEET_CREATE, or the secrets that are set", () => {
   const turnstile = { TURNSTILE_SITE_KEY: "site", TURNSTILE_SECRET_KEY: "secret" };
-  // Nothing set starts no calls: open has to be asked for.
-  assert.equal(readConfig({}).create, "closed");
+  // Nothing set: anyone can start a call, so a fresh deploy works.
+  assert.equal(readConfig({}).create, "open");
   assert.equal(readConfig({ MEET_CREATE: "open" }).create, "open");
   assert.equal(readConfig(turnstile).create, "turnstile");
   assert.equal(readConfig({ MEET_CREATE_KEY: "k" }).create, "key");
@@ -83,7 +83,8 @@ test("the page is told no secrets", () => {
 
 test("open and closed need no request body", async () => {
   assert.equal(await mayCreate(post("not json"), { MEET_CREATE: "open" }, null), true);
-  assert.equal(await mayCreate(post("not json"), {}, null), false);
+  assert.equal(await mayCreate(post("not json"), {}, null), true);
+  assert.equal(await mayCreate(post("not json"), { MEET_CREATE: "nobody" }, null), false);
   assert.equal(await mayCreate(post({ key: "k" }), { MEET_CREATE: "key" }, null), false);
 });
 

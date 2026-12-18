@@ -21,9 +21,6 @@
       "MOQ_RELAY_URL": {
         "description": "Your MoQ relay token. Make a relay in the [Cloudflare dashboard](https://dash.cloudflare.com/) under **Media > Realtime > MoQ Relay** and paste its publish and subscribe token."
       },
-      "MEET_CREATE_KEY": {
-        "description": "A key people type to start a call. Anyone with a call's link can join it without the key."
-      },
       "MEET_ROOM": {
         "description": "One Durable Object per call. Created for you."
       }

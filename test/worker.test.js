@@ -115,10 +115,10 @@ test("GET /api/config is the deployment's public settings", async () => {
   assert.equal((await call(env, "/api/config", { method: "POST" })).status, 405);
 });
 
-test("a deployment with nothing set starts no calls", async () => {
+test("a deployment with nothing set lets anyone start a call", async () => {
   const env = makeEnv();
-  assert.equal((await start(env)).status, 403);
-  assert.equal((await (await call(env, "/api/config")).json()).create, "closed");
+  assert.equal((await start(env)).status, 201);
+  assert.equal((await (await call(env, "/api/config")).json()).create, "open");
 });
 
 test("an open deployment lets anyone start a call", async () => {

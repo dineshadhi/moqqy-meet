@@ -1,9 +1,6 @@
-# The two secrets the Deploy to Cloudflare button asks for, and a start for
+# The secret the Deploy to Cloudflare button asks for, and a start for
 # .dev.vars when you run `npm run dev` (copy this file to .dev.vars).
 #
 # Your MoQ relay token: make a relay in the Cloudflare dashboard under
 # Media > Realtime > MoQ Relay and copy its publish and subscribe token.
 MOQ_RELAY_URL=
-#
-# The key people type to start a call. Anyone with a call's link can join.
-MEET_CREATE_KEY=

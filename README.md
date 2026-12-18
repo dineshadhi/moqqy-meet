@@ -95,17 +95,15 @@ The rest of this file is about deploying the example app.
    Sign in and pick a name. Cloudflare copies this repository into your
    GitHub or GitLab account and creates the Worker and its Durable Object
    for you.
-3. **Fill in the two fields** the page asks for, then deploy:
-   - `MOQ_RELAY_URL`: your relay token. The token alone is enough; the whole
-     URL, `https://draft-18.cloudflare.mediaoverquic.com/<token>`, works too.
-   - `MEET_CREATE_KEY`: a key people type to start a call. Anyone with a
-     call's link can still join without it.
+3. **Paste your relay token** into `MOQ_RELAY_URL`, the one field the page
+   asks for, then deploy. The token alone is enough; the whole URL,
+   `https://draft-18.cloudflare.mediaoverquic.com/<token>`, works too.
 4. **Open the `*.workers.dev` address** Cloudflare shows you and start a
-   call with your key.
+   call.
 
 Every push to your copy deploys again, through Cloudflare's Workers Builds.
-Only people with the key can start a call, so strangers cannot run calls on
-your relay ([other choices below](#who-may-start-a-call)).
+Anyone who opens your page can start a call on your relay; to limit that,
+add a key or a Turnstile check later ([Who may start a call](#who-may-start-a-call)).
 
 What the button does for you: the Worker, the Durable Object and its
 migration, the build and deploy on every push, and a `workers.dev` address
@@ -186,7 +184,7 @@ with `npx wrangler secret put NAME`.
 | `MEET_TITLE` | var | The name on the page and in the browser tab (60 characters at most) | `Moqqy Meet` |
 | `MEET_ACCENT` | var | The buttons' colour, `#rgb` or `#rrggbb` | `#1768ee` |
 | `MEET_FEATURES` | var | Which parts of the call are on: any of `chat`, `screen`, `hand`, comma-separated, or `none` | all three |
-| `MEET_CREATE` | var | Who may start a call: `open`, `key` or `turnstile` (see below) | picked from the secrets; nobody without one |
+| `MEET_CREATE` | var | Who may start a call: `open`, `key` or `turnstile` (see below) | picked from the secrets; `open` without one |
 | `MEET_CREATE_KEY` | secret | The key people type to start a call, for `key` | |
 | `TURNSTILE_SITE_KEY` | var | Your Turnstile widget's site key, for `turnstile` | |
 | `TURNSTILE_SECRET_KEY` | secret | Its secret key, for `turnstile` | |
@@ -201,9 +199,9 @@ page.
 ### Who may start a call
 
 Joining a call only takes its link or code. Starting one is what you
-control with `MEET_CREATE`. Every call uses your relay token, so a new
-deploy is never open by itself: with the Deploy to Cloudflare button you set
-a key, and with nothing set nobody can start a call.
+control with `MEET_CREATE`. With nothing set, anyone who opens the page can
+start a call, and every call uses your relay token, so add a key or a
+Turnstile check if your page's address is not just for people you know.
 
 - `open`: anyone who can open the page.
 - `key`: people who type the key you set in `MEET_CREATE_KEY`. Good for a
@@ -216,8 +214,7 @@ a key, and with nothing set nobody can start a call.
   as the `TURNSTILE_SECRET_KEY` secret.
 
 Leave `MEET_CREATE` empty and it follows the secrets you set: both Turnstile
-keys mean `turnstile`, a create key means `key`, and neither means nobody can
-start a call (`open` has to be set on purpose). If you
+keys mean `turnstile`, a create key means `key`, and neither means `open`. If you
 set `MEET_CREATE` to `key` or `turnstile` but its secret is missing, nobody
 can start a call until you add it; it does not quietly fall back to open.
 
@@ -235,7 +232,7 @@ billed to the accounts they belong to.
 
 ```sh
 cp .dev.vars.example .dev.vars   # then put your relay token in it (or leave it for chat only),
-                                 # and a MEET_CREATE_KEY, or MEET_CREATE=open to try it out
+                                 # anyone can start a call unless you add a MEET_CREATE_KEY
 npm run dev
 ```
 

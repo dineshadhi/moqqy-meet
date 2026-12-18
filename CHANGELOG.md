@@ -4,7 +4,7 @@
 
 The first version: a video call app to deploy on Cloudflare.
 
-- The Deploy to Cloudflare page asks only for the relay token and a key to start calls. Every other setting keeps its default and can be set later in the dashboard, where it stays across deploys.
+- The Deploy to Cloudflare page asks only for the relay token. Every other setting keeps its default and can be set later in the dashboard, where it stays across deploys. With nothing set, anyone who opens the page can start a call.
 
 - Choose a camera resolution before joining. Meet remembers the choice and uses it as the target for camera capture and encoding.
 

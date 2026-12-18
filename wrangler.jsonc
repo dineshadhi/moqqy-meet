@@ -5,8 +5,8 @@
 //   npx wrangler deploy     deploy it to your own Cloudflare account
 //
 // The Deploy to Cloudflare button in README.md reads this file too: it makes
-// the Durable Object and asks for the two secrets in .dev.vars.example.
-// package.json "cloudflare.bindings" describes them on that page.
+// the Durable Object and asks for the relay token in .dev.vars.example.
+// package.json "cloudflare.bindings" describes it on that page.
 //
 // README.md lists every setting. Set them in the Cloudflare dashboard or add
 // a "vars" block here; secrets go in with `npx wrangler secret put`.
@@ -30,8 +30,8 @@
   // Logs in the dashboard, for when a call will not start.
   "observability": { "enabled": true },
   // No "vars" here on purpose: every setting has a default in
-  // worker/config.js, so the Deploy to Cloudflare page asks only for the two
-  // secrets below. Settings you add later in the dashboard (Settings >
+  // worker/config.js, so the Deploy to Cloudflare page asks only for the
+  // relay token. Settings you add later in the dashboard (Settings >
   // Variables and Secrets) stay there across deploys.
   "keep_vars": true
   // Secrets (npx wrangler secret put NAME, or .dev.vars for wrangler dev):
@@ -40,6 +40,6 @@
   //                         https://draft-18.cloudflare.mediaoverquic.com/<token>,
   //                         or the token alone for Cloudflare's relay.
   //                         Without it calls have chat and the people list only.
-  //   MEET_CREATE_KEY       the key people type to start a call
+  //   MEET_CREATE_KEY       a key people type to start a call, if you want one
   //   TURNSTILE_SECRET_KEY  the Turnstile secret, for MEET_CREATE "turnstile"
 }
