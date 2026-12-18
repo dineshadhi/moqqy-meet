@@ -110,7 +110,7 @@ test("GET /api/config is the deployment's public settings", async () => {
   assert.equal(r.status, 200);
   assert.equal(r.headers.get("Cache-Control"), "no-store");
   const body = await r.json();
-  assert.deepEqual(body, { title: "Acme Calls", accent: "#1768ee", features: ["chat"], create: "key", turnstileSiteKey: "", maxParticipants: 0, media: true, relayOrigin: "https://relay.example" });
+  assert.deepEqual(body, { title: "Acme Calls", accent: "#1768ee", features: ["chat"], create: "key", turnstileSiteKey: "", maxParticipants: 0, media: true });
   assert.ok(!JSON.stringify(body).includes("s3cret") && !JSON.stringify(body).includes("token"));
   assert.equal((await call(env, "/api/config", { method: "POST" })).status, 405);
 });
@@ -158,6 +158,12 @@ test("joining hands out the relay URL from the secret", async () => {
   const { room } = await (await start(env)).json();
   const ada = await join(env, room, "Ada");
   assert.equal(ada.last("welcome").relay, "https://relay.example/t");
+});
+
+test("a meeting's info gives the relay URL, so the joining page can open it first", async () => {
+  const env = makeEnv({ MEET_CREATE: "open", MOQ_RELAY_URL: "https://relay.example/t" });
+  const { room } = await (await start(env)).json();
+  assert.equal((await (await call(env, `/api/meet/${room}`)).json()).relay, "https://relay.example/t");
 });
 
 test("a relay token alone is handed out as a URL on Cloudflare's relay", async () => {

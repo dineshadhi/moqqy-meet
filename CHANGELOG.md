@@ -4,6 +4,8 @@
 
 The first version: a video call app to deploy on Cloudflare.
 
+- The joining page checks the network by opening the call's real relay session, in every browser, and warns only if it fails; joining uses that session for the call. The old check timed a token-less handshake and warned in Safari on networks where calls work. `/api/config` no longer has `relayOrigin`.
+
 - The Deploy to Cloudflare page asks only for the relay token. Every other setting keeps its default and can be set later in the dashboard, where it stays across deploys. With nothing set, anyone who opens the page can start a call.
 
 - The deploy page also offers the title, Moqqy Meet unless you type another.
