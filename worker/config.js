@@ -60,16 +60,15 @@ function prefix(value) {
 /**
  * Who may start a call. MEET_CREATE picks it; unset, it follows the
  * secrets that are there: Turnstile keys mean "turnstile", a create key
- * means "key", and neither means "closed". Only MEET_CREATE "open" lets
- * anyone start one, since every call uses the relay token you pay for.
- * A mode whose secret is missing is "closed" too: nobody can start a call
- * until it is set, which is safer than quietly falling back to open.
+ * means "key", and neither means "open", so a fresh deploy works with no
+ * setup. A mode that is asked for but whose secret is missing is "closed":
+ * nobody can start a call until it is set, rather than quietly opening.
  */
 function createMode(env) {
   const asked = text(env.MEET_CREATE).toLowerCase();
   const hasTurnstile = !!(text(env.TURNSTILE_SITE_KEY) && text(env.TURNSTILE_SECRET_KEY));
   const hasKey = !!text(env.MEET_CREATE_KEY);
-  if (!asked) return hasTurnstile ? "turnstile" : hasKey ? "key" : "closed";
+  if (!asked) return hasTurnstile ? "turnstile" : hasKey ? "key" : "open";
   if (asked === "open") return "open";
   if (asked === "turnstile") return hasTurnstile ? "turnstile" : "closed";
   if (asked === "key") return hasKey ? "key" : "closed";

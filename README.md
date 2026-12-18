@@ -95,24 +95,22 @@ The rest of this file is about deploying the example app.
    Sign in and pick a name. Cloudflare copies this repository into your
    GitHub or GitLab account and creates the Worker and its Durable Object
    for you.
-3. **Paste your token** into the empty `MOQ_RELAY_URL` field. The token alone is enough; the
-   whole URL, `https://draft-18.cloudflare.mediaoverquic.com/<token>`, works
-   too.
-4. **Type a key** into `MEET_CREATE_KEY`. People type it to start a call;
-   anyone with a call's link can still join. Change the title or colour on
-   the same page if you like, then deploy.
-5. **Open the `*.workers.dev` address** Cloudflare shows you and start a
-   call with your key.
+3. **Paste your relay token** into `MOQ_RELAY_URL`, the one field the page
+   asks for, then deploy. The token alone is enough; the whole URL,
+   `https://draft-18.cloudflare.mediaoverquic.com/<token>`, works too.
+4. **Open the `*.workers.dev` address** Cloudflare shows you and start a
+   call.
 
 Every push to your copy deploys again, through Cloudflare's Workers Builds.
-Only people with the key can start a call, so strangers cannot run calls on
-your relay ([other choices below](#who-may-start-a-call)).
+Anyone who opens your page can start a call on your relay; to limit that,
+add a key or a Turnstile check later ([Who may start a call](#who-may-start-a-call)).
 
 What the button does for you: the Worker, the Durable Object and its
-migration, the settings with their defaults, the build and deploy on every
-push, and a `workers.dev` address with HTTPS. What is still yours to do: make
-the relay token (the button cannot make one), add your own domain, and pick
-who may start calls.
+migration, the build and deploy on every push, and a `workers.dev` address
+with HTTPS. Everything else starts with a default that works, and you can
+change it later ([Settings](#settings)). What is still yours to do: make the
+relay token (the button cannot make one) and, if you want, add your own
+domain.
 
 ### Your own domain
 
@@ -128,11 +126,10 @@ the DNS record and the certificate. To keep it in code instead, add this to
 
 ### Change settings later
 
-Secrets (`MOQ_RELAY_URL`, `MEET_CREATE_KEY`, `TURNSTILE_SECRET_KEY`) live in
-the Worker's **Settings > Variables and Secrets** and stay there across
-deploys. The other settings are the `"vars"` in `wrangler.jsonc`; each deploy
-sets them from that file, so change them in your copy of the repository and
-push. The full list is under [Settings](#settings).
+Open the Worker in the dashboard, then **Settings > Variables and Secrets**,
+and add or change any setting from [Settings](#settings): a title, a colour,
+who may start calls, and so on. Settings and secrets you set there stay
+across deploys (`wrangler.jsonc` has `"keep_vars": true`).
 
 ### With Wrangler
 
@@ -166,27 +163,28 @@ repository. Pull requests get a dry run. To use it in your own copy:
    or `MEET_CREATE_KEY`) as repository secrets too. Each deploy uploads the
    ones that are set as Worker secrets; ones that are not set keep their
    value in Cloudflare.
-4. Set any setting below as a repository variable of the same name. It
-   replaces the value in `wrangler.jsonc` for these deploys.
+4. Set any setting below as a repository variable of the same name. Each
+   deploy sets the ones that are set.
 
 Deploys from the workflow need a Turnstile check to start a call unless the
 `MEET_CREATE` variable says otherwise, so a deploy never opens your relay to
-anyone by accident. Because each deploy sets every variable, change settings
-in GitHub, not in the Cloudflare dashboard. Run the same deploy yourself with
+anyone by accident. A setting you set in GitHub wins over the dashboard on
+every deploy. Run the same deploy yourself with
 `node scripts/deploy.mjs` (`--dry-run` to bundle only).
 
 ## Settings
 
-Every setting is optional. Variables go in `wrangler.jsonc` under `"vars"`
-(or the dashboard); secrets go in with `npx wrangler secret put NAME` (or
-the dashboard, as a secret). After a change, deploy again.
+Every setting is optional and has a default. Set variables in the Worker's
+**Settings > Variables and Secrets** in the dashboard (or in a `"vars"` block
+in `wrangler.jsonc`); secrets go in the same dashboard page as a secret, or
+with `npx wrangler secret put NAME`.
 
 | Name | Kind | What it does | Default |
 | --- | --- | --- | --- |
 | `MEET_TITLE` | var | The name on the page and in the browser tab (60 characters at most) | `Moqqy Meet` |
 | `MEET_ACCENT` | var | The buttons' colour, `#rgb` or `#rrggbb` | `#1768ee` |
 | `MEET_FEATURES` | var | Which parts of the call are on: any of `chat`, `screen`, `hand`, comma-separated, or `none` | all three |
-| `MEET_CREATE` | var | Who may start a call: `open`, `key` or `turnstile` (see below) | picked from the secrets; nobody without one |
+| `MEET_CREATE` | var | Who may start a call: `open`, `key` or `turnstile` (see below) | picked from the secrets; `open` without one |
 | `MEET_CREATE_KEY` | secret | The key people type to start a call, for `key` | |
 | `TURNSTILE_SITE_KEY` | var | Your Turnstile widget's site key, for `turnstile` | |
 | `TURNSTILE_SECRET_KEY` | secret | Its secret key, for `turnstile` | |
@@ -201,9 +199,9 @@ page.
 ### Who may start a call
 
 Joining a call only takes its link or code. Starting one is what you
-control with `MEET_CREATE`. Every call uses your relay token, so a new
-deploy is never open by itself: with the Deploy to Cloudflare button you set
-a key, and with nothing set nobody can start a call.
+control with `MEET_CREATE`. With nothing set, anyone who opens the page can
+start a call, and every call uses your relay token, so add a key or a
+Turnstile check if your page's address is not just for people you know.
 
 - `open`: anyone who can open the page.
 - `key`: people who type the key you set in `MEET_CREATE_KEY`. Good for a
@@ -216,8 +214,7 @@ a key, and with nothing set nobody can start a call.
   as the `TURNSTILE_SECRET_KEY` secret.
 
 Leave `MEET_CREATE` empty and it follows the secrets you set: both Turnstile
-keys mean `turnstile`, a create key means `key`, and neither means nobody can
-start a call (`open` has to be set on purpose). If you
+keys mean `turnstile`, a create key means `key`, and neither means `open`. If you
 set `MEET_CREATE` to `key` or `turnstile` but its secret is missing, nobody
 can start a call until you add it; it does not quietly fall back to open.
 
@@ -235,7 +232,7 @@ billed to the accounts they belong to.
 
 ```sh
 cp .dev.vars.example .dev.vars   # then put your relay token in it (or leave it for chat only),
-                                 # and a MEET_CREATE_KEY, or MEET_CREATE=open to try it out
+                                 # anyone can start a call unless you add a MEET_CREATE_KEY
 npm run dev
 ```
 
@@ -252,7 +249,7 @@ This runs the Worker and the real Durable Object under `wrangler dev` at
 | `docs/api.md` | The library's API reference |
 | `worker/index.js` | The Worker: `/api/config`, the call routes at `/api/meet`, and the page for every other path |
 | `worker/config.js` | Reads the settings from the Worker's variables and decides who may start a call |
-| `wrangler.jsonc` | The Worker's config, with every variable and its default |
+| `wrangler.jsonc` | The Worker's config: the Durable Object and the page's files; settings keep their defaults from `worker/config.js` |
 | `.dev.vars.example` | The secrets the Deploy to Cloudflare button asks for, and a start for `.dev.vars` |
 | `package.json` | `npm run dev`, `npm run deploy`, the tests, and under `cloudflare.bindings` the text the deploy page shows for each setting |
 | `test/` | Unit tests (`npm test`): the settings, the Worker routes and the room Durable Object under Node |
