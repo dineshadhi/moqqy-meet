@@ -115,8 +115,14 @@ test("GET /api/config is the deployment's public settings", async () => {
   assert.equal((await call(env, "/api/config", { method: "POST" })).status, 405);
 });
 
-test("an open deployment lets anyone start a call", async () => {
+test("a deployment with nothing set starts no calls", async () => {
   const env = makeEnv();
+  assert.equal((await start(env)).status, 403);
+  assert.equal((await (await call(env, "/api/config")).json()).create, "closed");
+});
+
+test("an open deployment lets anyone start a call", async () => {
+  const env = makeEnv({ MEET_CREATE: "open" });
   const r = await start(env);
   assert.equal(r.status, 201);
   const { room } = await r.json();
@@ -137,7 +143,7 @@ test("a deployment set to a mode without its secret starts no calls", async () =
 });
 
 test("the size limit and the namespace come from the Worker's variables", async () => {
-  const env = makeEnv({ MEET_MAX_PARTICIPANTS: "2", MEET_NAMESPACE_PREFIX: "acme/calls" });
+  const env = makeEnv({ MEET_CREATE: "open", MEET_MAX_PARTICIPANTS: "2", MEET_NAMESPACE_PREFIX: "acme/calls" });
   const { room } = await (await start(env)).json();
   const ada = await join(env, room, "Ada");
   assert.equal(ada.last("welcome").namespace, `acme/calls/${room}`);
@@ -148,14 +154,14 @@ test("the size limit and the namespace come from the Worker's variables", async 
 });
 
 test("joining hands out the relay URL from the secret", async () => {
-  const env = makeEnv({ MOQ_RELAY_URL: "https://relay.example/t" });
+  const env = makeEnv({ MEET_CREATE: "open", MOQ_RELAY_URL: "https://relay.example/t" });
   const { room } = await (await start(env)).json();
   const ada = await join(env, room, "Ada");
   assert.equal(ada.last("welcome").relay, "https://relay.example/t");
 });
 
 test("a relay token alone is handed out as a URL on Cloudflare's relay", async () => {
-  const env = makeEnv({ MOQ_RELAY_URL: "tok3n" });
+  const env = makeEnv({ MEET_CREATE: "open", MOQ_RELAY_URL: "tok3n" });
   const { room } = await (await start(env)).json();
   const ada = await join(env, room, "Ada");
   assert.equal(ada.last("welcome").relay, "https://draft-18.cloudflare.mediaoverquic.com/tok3n");
