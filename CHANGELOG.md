@@ -6,6 +6,10 @@ The first version: a video call app to deploy on Cloudflare.
 
 - The Deploy to Cloudflare page asks only for the relay token. Every other setting keeps its default and can be set later in the dashboard, where it stays across deploys. With nothing set, anyone who opens the page can start a call.
 
+- The deploy page also offers the title, Moqqy Meet unless you type another.
+- Call links are /join/<code>; old /r/<code> links still open the call.
+- Picking 1080p on the joining page shows a note that it can add delay on slower connections.
+
 - Choose a camera resolution before joining. Meet remembers the choice and uses it as the target for camera capture and encoding.
 
 - Sync moqqy's network-recovery fix: replace stale media after a network switch

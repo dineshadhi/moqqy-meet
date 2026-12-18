@@ -170,6 +170,7 @@ test("a relay token alone is handed out as a URL on Cloudflare's relay", async (
 test("other /api paths are 404, and every other path is the page", async () => {
   const env = makeEnv();
   assert.equal((await call(env, "/api/nothing")).status, 404);
+  assert.equal(await (await call(env, "/join/kfr-tmb-wad")).text(), "page for /join/kfr-tmb-wad");
   assert.equal(await (await call(env, "/r/kfr-tmb-wad")).text(), "page for /r/kfr-tmb-wad");
   assert.equal(await (await call(env, "/")).text(), "page for /");
 });

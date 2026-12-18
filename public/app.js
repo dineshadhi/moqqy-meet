@@ -508,6 +508,7 @@ async function enterSetup() {
   $("setup-go").textContent = creating ? "Create and join" : "Join now";
   $("setup-name").value = store.get("name") || guestName;
   $("setup-resolution").value = resolution;
+  syncResolutionNote();
   $("setup-key-field").hidden = !(creating && config.create === "key");
   $("setup-key").required = creating && config.create === "key";
   if (creating && config.create === "turnstile") loadTurnstile().catch(() => {});
@@ -588,6 +589,12 @@ $("setup-micsel").onchange = async (e) => {
 };
 
 $("setup-name").oninput = () => syncSetup();
+
+/** 1080p sends the most data, which can make the call lag on slower connections. */
+function syncResolutionNote() {
+  $("setup-resolution-note").hidden = $("setup-resolution").value !== "1080";
+}
+$("setup-resolution").onchange = () => syncResolutionNote();
 document.addEventListener("pointerdown", () => meter.resume(), { once: true });
 
 $("setup-form").onsubmit = async (e) => {
@@ -607,7 +614,7 @@ $("setup-form").onsubmit = async (e) => {
       code = await createMeeting();
       creating = false;
       created = true;
-      history.replaceState(null, "", `/r/${code}`);
+      history.replaceState(null, "", callPath(code));
     }
     setStatus($("setup-status"), "");
     if (local.camOn && local.cam) {
@@ -1279,7 +1286,9 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-const meetingLink = () => `${location.origin}/r/${code}`;
+/** A call's address. Old /r/<code> links still open the call. */
+const callPath = (c) => `/join/${c}`;
+const meetingLink = () => `${location.origin}${callPath(code)}`;
 
 async function copyLink() {
   try {
@@ -1295,7 +1304,7 @@ $("people-copy").onclick = copyLink;
 
 function showReady() {
   const card = $("ready");
-  $("ready-link").textContent = `${location.host}/r/${code}`;
+  $("ready-link").textContent = `${location.host}${callPath(code)}`;
   card.hidden = false;
   $("ready-copy").onclick = async () => {
     await copyLink();
@@ -1600,14 +1609,14 @@ $("home-join").onsubmit = (e) => {
     setStatus($("home-status"), "That doesn't look like a meeting code. Codes are nine letters, like kfr-tmb-wad.", true);
     return $("home-code").focus();
   }
-  location.assign(`/r/${typed}`);
+  location.assign(callPath(typed));
 };
 
 $("home-code").oninput = () => setStatus($("home-status"), "");
 
 async function init() {
   await loadConfig();
-  const match = location.pathname.match(/^\/r\/([^/]+)\/?$/);
+  const match = location.pathname.match(/^\/(?:join|r)\/([^/]+)\/?$/);
   if (!match) {
     show("home");
     if (config.create === "closed") {
@@ -1618,7 +1627,7 @@ async function init() {
   }
   code = parseCode(match[1]);
   if (!code) return ending("Meeting not found", "That link does not name a meeting. Check the code, or start a new meeting.");
-  if (location.pathname !== `/r/${code}`) history.replaceState(null, "", `/r/${code}`);
+  if (location.pathname !== callPath(code)) history.replaceState(null, "", callPath(code));
   let info = null;
   try {
     info = await (await fetch(`/api/meet/${code}`)).json();
