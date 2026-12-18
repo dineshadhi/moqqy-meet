@@ -224,14 +224,12 @@ can start a call until you add it; it does not quietly fall back to open.
 ### What to know about the relay token
 
 Everyone in a call is handed `MOQ_RELAY_URL` so their browser can reach the
-relay, so anyone in a call can copy the token out, and a relay token works
-for every call on that relay. That is why pictures and sound are encrypted
-end to end: each call's Durable Object hands the people in it their own
-media key, and makes a new one when someone is removed, so a copied token
-cannot watch another call or send pictures into it. What a token holder can
-still do is see that calls exist and use your relay's bandwidth, so replace
-the token (`wrangler secret put MOQ_RELAY_URL`) if it gets out. Relay
-traffic and Durable Object use are billed to the accounts they belong to.
+relay, so anyone in a call can copy the token out. A relay token works for
+every call on that relay, so whoever has it can also watch or send into
+other calls on it if they learn a call's code. Use a token you are happy to
+share with the people in your calls, and replace it (`wrangler secret put
+MOQ_RELAY_URL`) if it gets out. Relay traffic and Durable Object use are
+billed to the accounts they belong to.
 
 ## Run it locally
 

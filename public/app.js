@@ -680,7 +680,7 @@ async function joinCall(name) {
   room.localParticipant.on("updated", () => syncLocal());
   room.on("message", (m) => addChat(m, true));
   room.on("error", (e) => {
-    if (e.reason === "track" || e.reason === "device" || e.reason === "media-key") toast(e.message);
+    if (e.reason === "track" || e.reason === "device") toast(e.message);
     else if (e.reason === "rate-limited") toast("Slow down a little: some of your messages were not sent.");
     else console.warn("meet:", e.message);
   });
