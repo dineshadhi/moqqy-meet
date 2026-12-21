@@ -16,12 +16,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
-/// What a terminal sends: smaller than the browser's camera (960x540 at
-/// 30), since terminals show small pictures and libvpx runs on the CPU.
-pub const SEND_WIDTH: u32 = 640;
-pub const SEND_HEIGHT: u32 = 360;
-pub const SEND_FPS: u32 = 24;
-pub const SEND_BITRATE: u32 = 700_000;
+/// The camera's frame rate as sent, as the browser sends it. The size and
+/// bit rate come from the resolution picked in the lobby or --resolution.
+pub const SEND_FPS: u32 = 30;
 pub const KEYFRAME_MS: u32 = 2000;
 pub const AUDIO_BITRATE: u32 = 64_000;
 
@@ -552,7 +549,12 @@ impl Task {
     fn start_encoders(&mut self, moq: mpsc::Sender<MoqCommand>) {
         let (vtx, vrx) = std::sync::mpsc::sync_channel::<(Arc<I420>, u64)>(2);
         let (atx, arx) = std::sync::mpsc::sync_channel::<(Vec<f32>, u64)>(64);
-        self.local.lock().unwrap().route(Some(vtx), Some(atx));
+        let resolution = {
+            let l = self.local.lock().unwrap();
+            l.route(Some(vtx), Some(atx));
+            l.choice.resolution
+        };
+        let (send_width, send_height) = resolution.size();
         let force_key = self.force_key.clone();
         let view = self.view.clone();
         let vmoq = moq.clone();
@@ -566,9 +568,9 @@ impl Task {
                     continue;
                 }
                 last = Instant::now();
-                let (w, h) = fit_size(picture.width, picture.height, SEND_WIDTH, SEND_HEIGHT);
+                let (w, h) = fit_size(picture.width, picture.height, send_width, send_height);
                 if encoder.as_ref().is_none_or(|e| e.size() != (w, h)) {
-                    match VideoEncoder::new(w, h, SEND_FPS, SEND_BITRATE, KEYFRAME_MS) {
+                    match VideoEncoder::new(w, h, SEND_FPS, resolution.bitrate(), KEYFRAME_MS) {
                         Ok(e) => encoder = Some(e),
                         Err(e) => {
                             view.lock()

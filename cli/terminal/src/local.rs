@@ -18,6 +18,54 @@ pub struct Choice {
     pub camera: Option<String>,
     pub microphone: Option<String>,
     pub speaker: Option<String>,
+    pub resolution: Resolution,
+}
+
+/// The camera picture a call sends, as the browser app offers it: the
+/// same sizes and bit rates, so a terminal looks as good to the others.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, clap::ValueEnum)]
+pub enum Resolution {
+    #[value(name = "360")]
+    P360,
+    #[default]
+    #[value(name = "480")]
+    P480,
+    #[value(name = "720")]
+    P720,
+    #[value(name = "1080")]
+    P1080,
+}
+
+impl Resolution {
+    pub const ALL: [Resolution; 4] = [Resolution::P360, Resolution::P480, Resolution::P720, Resolution::P1080];
+
+    /// The largest picture sent; the camera's shape is kept inside it.
+    pub fn size(self) -> (u32, u32) {
+        match self {
+            Resolution::P360 => (640, 360),
+            Resolution::P480 => (854, 480),
+            Resolution::P720 => (1280, 720),
+            Resolution::P1080 => (1920, 1080),
+        }
+    }
+
+    pub fn bitrate(self) -> u32 {
+        match self {
+            Resolution::P360 => 450_000,
+            Resolution::P480 => 700_000,
+            Resolution::P720 => 1_500_000,
+            Resolution::P1080 => 3_000_000,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Resolution::P360 => "360p",
+            Resolution::P480 => "480p",
+            Resolution::P720 => "720p",
+            Resolution::P1080 => "1080p",
+        }
+    }
 }
 
 pub struct Local {
@@ -78,6 +126,7 @@ impl Local {
         let sink = self.video_sink.clone();
         let camera = Camera::open(
             &id,
+            self.choice.resolution.size(),
             Box::new(move |picture: I420, at: u64| {
                 let picture = Arc::new(picture);
                 *preview.lock().unwrap() = Some(picture.clone());

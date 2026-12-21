@@ -36,11 +36,12 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 bytes = "1"
 url = "2"
-rand = "0.9"
 ratatui = "0.30"
 crossterm = "0.29"
 ratatui-image = { version = "12.0.0", default-features = false, features = ["crossterm"] }
 image = { version = "0.25", default-features = false }
+# Scaling pictures to the tile, sharply and fast (SIMD).
+fast_image_resize = "6"
 thiserror = "2"
 
 [dev-dependencies]
