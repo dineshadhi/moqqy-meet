@@ -666,14 +666,12 @@ impl Task {
         let vmoq = moq.clone();
         self.video_tx = Some(std::thread::spawn(move || {
             let mut encoder: Option<VideoEncoder> = None;
-            let mut last = Instant::now() - Duration::from_secs(1);
-            let gap = Duration::from_millis(1000 / u64::from(SEND_FPS));
+            let mut pacer = Pacer::new(SEND_FPS);
             while let Ok((picture, at)) = vrx.recv() {
                 let key = force_key.load(Ordering::Relaxed);
-                if !key && last.elapsed() < gap {
+                if !pacer.take(at, key) {
                     continue;
                 }
-                last = Instant::now();
                 let (w, h) = fit_size(picture.width, picture.height, send_width, send_height);
                 if encoder.as_ref().is_none_or(|e| e.size() != (w, h)) {
                     match VideoEncoder::new(w, h, SEND_FPS, resolution.bitrate(), KEYFRAME_MS) {
@@ -926,4 +924,101 @@ fn spawn_audio_decoder(
         }
     });
     tx
+}
+
+/// Picks which camera pictures to send, going by when each was captured,
+/// so a camera at 30 a second sends all of them and a faster one is
+/// thinned to 30. Cameras deliver a little early or late each time, so a
+/// picture up to a quarter of a frame early still counts as on time;
+/// a fixed gap from the last send dropped every other early one, which
+/// sent about 20 a second from a 30 a second camera.
+pub struct Pacer {
+    period: u64,
+    /// When the next picture is due, in capture time (microseconds).
+    next: Option<u64>,
+}
+
+impl Pacer {
+    pub fn new(fps: u32) -> Pacer {
+        Pacer {
+            period: 1_000_000 / u64::from(fps.max(1)),
+            next: None,
+        }
+    }
+
+    /// Whether to send the picture captured at `at`. `force` sends it
+    /// whatever the time, for a keyframe someone is waiting on.
+    pub fn take(&mut self, at: u64, force: bool) -> bool {
+        let p = self.period;
+        let base = match self.next {
+            Some(next) => {
+                let on_time = at + p / 4 >= next;
+                // A clock that jumped back by more than a second starts afresh
+                // rather than holding pictures back until it catches up.
+                let jumped = at + 1_000_000 < next;
+                if !on_time && !force && !jumped {
+                    return false;
+                }
+                // Keep to the beat while pictures come on time; after a gap
+                // (or a forced or jumped one) start the beat again from here.
+                if on_time && at < next + p {
+                    next
+                } else {
+                    at
+                }
+            }
+            None => at,
+        };
+        self.next = Some(base + p);
+        true
+    }
+}
+
+#[cfg(test)]
+mod pacer_tests {
+    use super::Pacer;
+
+    /// Sends from `times` (capture times in microseconds), as a count.
+    fn sent(pacer: &mut Pacer, times: impl IntoIterator<Item = u64>) -> usize {
+        times.into_iter().filter(|&t| pacer.take(t, false)).count()
+    }
+
+    /// A camera at 30 a second whose frames come up to 3 ms early or late.
+    fn jittery_30(seconds: u64) -> Vec<u64> {
+        let jitter = [0i64, 2_900, -2_800, 1_500, -3_000, 2_000, -1_200, 3_000, -2_500, 400];
+        (0..seconds * 30)
+            .map(|i| (1_000_000 + i * 1_000_000 / 30) as i64 + jitter[i as usize % jitter.len()])
+            .map(|t| t as u64)
+            .collect()
+    }
+
+    #[test]
+    fn a_30_fps_camera_sends_every_frame_even_when_its_timing_wobbles() {
+        assert_eq!(sent(&mut Pacer::new(30), jittery_30(10)), 300);
+    }
+
+    #[test]
+    fn a_faster_camera_is_thinned_to_30() {
+        let times = (0..600u64).map(|i| 1_000_000 + i * 1_000_000 / 60);
+        let n = sent(&mut Pacer::new(30), times);
+        assert!((299..=301).contains(&n), "{n}");
+    }
+
+    #[test]
+    fn a_slower_camera_sends_every_frame() {
+        let times = (0..150u64).map(|i| 1_000_000 + i * 1_000_000 / 15);
+        assert_eq!(sent(&mut Pacer::new(30), times), 150);
+    }
+
+    #[test]
+    fn a_forced_keyframe_goes_out_early_and_a_jumped_clock_does_not_stall() {
+        let mut p = Pacer::new(30);
+        assert!(p.take(100_000_000, false));
+        assert!(!p.take(100_001_000, false));
+        assert!(p.take(100_001_000, true));
+        // The clock went back a minute: sending carries on.
+        assert!(p.take(40_000_000, false));
+        assert!(!p.take(40_001_000, false));
+        assert!(p.take(40_033_000, false));
+    }
 }

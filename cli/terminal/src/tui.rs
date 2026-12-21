@@ -35,6 +35,10 @@ const WARN: Color = Color::Yellow;
 const BAD: Color = Color::Red;
 const DIM: Color = Color::DarkGray;
 
+/// How often the screen is redrawn: 30 a second, so pictures can move
+/// as fast as a camera sends them.
+const DRAW_EVERY: Duration = Duration::from_millis(33);
+
 /// Keys from a thread of their own, so the screen can redraw while waiting.
 fn input() -> mpsc::UnboundedReceiver<Event> {
     let (tx, rx) = mpsc::unbounded_channel();
@@ -446,7 +450,8 @@ async fn run_lobby(
     lobby: &mut Lobby,
     local: &Arc<Mutex<Local>>,
 ) -> Result<bool, String> {
-    let mut tick = tokio::time::interval(Duration::from_millis(66));
+    let mut tick = tokio::time::interval(DRAW_EVERY);
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
         if lobby.opening.as_ref().is_some_and(|h| h.is_finished()) {
             let errors = lobby.opening.take().unwrap().join().unwrap_or_default();
@@ -667,7 +672,8 @@ async fn run_call(
         help: false,
         stats: false,
     };
-    let mut tick = tokio::time::interval(Duration::from_millis(66));
+    let mut tick = tokio::time::interval(DRAW_EVERY);
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut leaving: Option<Instant> = None;
     loop {
         let view = call.view.lock().unwrap().clone();

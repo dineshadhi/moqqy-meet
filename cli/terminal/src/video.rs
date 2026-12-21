@@ -10,7 +10,8 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::{Rect, Size};
 use ratatui::style::Color;
 use ratatui::Frame;
-use ratatui_image::picker::{Picker, ProtocolType};
+use ratatui_image::picker::{Capability, Picker, ProtocolType};
+use ratatui_image::protocol::kitty::Kitty;
 use ratatui_image::protocol::Protocol;
 use ratatui_image::{Image, Resize};
 use std::collections::HashMap;
@@ -30,11 +31,20 @@ pub struct Video {
     pub mode: Mode,
     picker: Option<Picker>,
     truecolor: bool,
-    /// Per tile: the picture last turned into a protocol, and when.
-    cache: HashMap<String, (usize, Rect, Instant, Protocol)>,
+    /// Per tile: the picture last turned into a protocol, and when. The
+    /// picture itself is kept, not its address: a freed picture's address
+    /// can come back for the next one, which then looked unchanged.
+    cache: HashMap<String, (Arc<I420>, Rect, Instant, Protocol)>,
     /// How long the last picture took to scale and encode for the terminal.
     cost: Duration,
     resizer: Resizer,
+    /// Per tile, the Kitty image it draws into. Each new picture replaces
+    /// that image in place, so the cells on screen never change and the
+    /// terminal has no moment with nothing to show. A new image for every
+    /// picture made the tile blink, and left every old picture in the
+    /// terminal's memory.
+    kitty_ids: HashMap<String, u32>,
+    next_kitty_id: u32,
 }
 
 /// Graphics are redrawn at most this often per tile (30 a second), and no
@@ -68,6 +78,8 @@ impl Video {
             cache: HashMap::new(),
             cost: Duration::ZERO,
             resizer: Resizer::new(),
+            kitty_ids: HashMap::new(),
+            next_kitty_id: first_kitty_id(),
         }
     }
 
@@ -96,6 +108,7 @@ impl Video {
     /// Forgets tiles not drawn any more.
     pub fn retain(&mut self, keys: &[String]) {
         self.cache.retain(|k, _| keys.contains(k));
+        self.kitty_ids.retain(|k, _| keys.contains(k));
     }
 
     /// Draws `picture` fitted (letterboxed) into `area`.
@@ -105,10 +118,9 @@ impl Video {
         }
         match (self.mode, &self.picker) {
             (Mode::Pixels, Some(picker)) => {
-                let id = Arc::as_ptr(picture) as usize;
                 let every = (self.cost * 2).clamp(PIXEL_INTERVAL, PIXEL_INTERVAL_MAX);
                 let stale = match self.cache.get(key) {
-                    Some((old, rect, at, _)) => *rect != area || (*old != id && at.elapsed() >= every),
+                    Some((old, rect, at, _)) => *rect != area || (!Arc::ptr_eq(old, picture) && at.elapsed() >= every),
                     None => true,
                 };
                 if stale {
@@ -123,13 +135,26 @@ impl Video {
                         u32::from(area.height) * u32::from(font.height.max(1)),
                     );
                     let rgb = scaled_rgb(&mut self.resizer, picture, pw, ph);
+                    let kitty = (picker.protocol_type() == ProtocolType::Kitty).then(|| {
+                        // The same image for this tile every time.
+                        self.kitty_ids.get(key).copied().unwrap_or_else(|| {
+                            let id = self.next_kitty_id;
+                            self.next_kitty_id = self.next_kitty_id.wrapping_add(1).max(1);
+                            self.kitty_ids.insert(key.to_string(), id);
+                            id
+                        })
+                    });
                     if let Some(img) = RgbImage::from_raw(rgb.width, rgb.height, rgb.data) {
-                        if let Ok(p) = picker.new_protocol(
-                            DynamicImage::ImageRgb8(img),
-                            Size::new(area.width, area.height),
-                            Resize::Fit(None),
-                        ) {
-                            self.cache.insert(key.to_string(), (id, area, Instant::now(), p));
+                        let img = DynamicImage::ImageRgb8(img);
+                        let made = match kitty {
+                            Some(kitty_id) => kitty_protocol(picker, img, area, kitty_id),
+                            None => picker
+                                .new_protocol(img, Size::new(area.width, area.height), Resize::Fit(None))
+                                .ok(),
+                        };
+                        if let Some(p) = made {
+                            self.cache
+                                .insert(key.to_string(), (picture.clone(), area, Instant::now(), p));
                         }
                     }
                     self.cost = started.elapsed();
@@ -143,6 +168,41 @@ impl Video {
             _ => draw_blocks(&mut self.resizer, frame.buffer_mut(), area, picture, self.truecolor),
         }
     }
+}
+
+/// A Kitty image of `img` (already the tile's pixel size) drawn as image
+/// `id`: sent again under the same id, the terminal swaps the picture in
+/// place behind the same cells.
+fn kitty_protocol(picker: &Picker, img: DynamicImage, area: Rect, id: u32) -> Option<Protocol> {
+    let font = picker.font_size();
+    let cells = Size::new(
+        img.width()
+            .div_ceil(u32::from(font.width.max(1)))
+            .min(u32::from(area.width)) as u16,
+        img.height()
+            .div_ceil(u32::from(font.height.max(1)))
+            .min(u32::from(area.height)) as u16,
+    );
+    let caps = picker.capabilities();
+    Kitty::new(
+        img,
+        cells,
+        id,
+        picker.tmux_detected(),
+        caps.contains(&Capability::KittyCompression),
+        caps.contains(&Capability::KittySharedMemory),
+    )
+    .ok()
+    .map(Protocol::Kitty)
+}
+
+/// A first Kitty image id unlikely to clash with another program's
+/// images in the same terminal.
+fn first_kitty_id() -> u32 {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.subsec_nanos());
+    (nanos ^ std::process::id().rotate_left(16)).max(1)
 }
 
 /// The picture in RGB at width x height, filtered rather than picking the
@@ -320,6 +380,63 @@ pub fn draw_blocks(resizer: &mut Resizer, buf: &mut Buffer, area: Rect, picture:
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+
+    #[allow(deprecated)] // A picker without asking a real terminal.
+    fn kitty_video() -> Video {
+        let mut picker = Picker::from_fontsize((10, 20).into());
+        picker.set_protocol_type(ProtocolType::Kitty);
+        Video {
+            mode: Mode::Pixels,
+            picker: Some(picker),
+            truecolor: true,
+            cache: HashMap::new(),
+            cost: Duration::ZERO,
+            resizer: Resizer::new(),
+            kitty_ids: HashMap::new(),
+            next_kitty_id: 7,
+        }
+    }
+
+    fn draw(term: &mut Terminal<TestBackend>, video: &mut Video, key: &str, pic: &Arc<I420>) -> Buffer {
+        term.draw(|f| video.draw(f, Rect::new(0, 0, 16, 9), key, pic)).unwrap();
+        term.backend().buffer().clone()
+    }
+
+    #[test]
+    fn kitty_tiles_replace_their_picture_in_place() {
+        let mut video = kitty_video();
+        let mut term = Terminal::new(TestBackend::new(16, 9)).unwrap();
+        let mut a = I420::black(64, 36);
+        a.y.fill(200);
+        let b = I420::black(64, 36);
+        let first = draw(&mut term, &mut video, "self", &Arc::new(a));
+        std::thread::sleep(PIXEL_INTERVAL_MAX);
+        let second = draw(&mut term, &mut video, "self", &Arc::new(b));
+        // Both pictures were sent, each as image 7.
+        let sent = |buf: &Buffer| {
+            buf.content()
+                .iter()
+                .find(|c| c.symbol().contains("_G"))
+                .map(|c| c.symbol().to_string())
+                .expect("a picture sent")
+        };
+        assert!(sent(&first).contains("i=7,"), "{}", &sent(&first)[..40]);
+        assert!(sent(&second).contains("i=7,"));
+        assert_ne!(sent(&first), sent(&second));
+        // Every other cell stayed the same, so nothing on screen changes but the picture.
+        let changed = first
+            .content()
+            .iter()
+            .zip(second.content())
+            .filter(|(x, y)| x != y && !x.symbol().contains("_G"))
+            .count();
+        assert_eq!(changed, 0);
+        // Another tile gets its own image.
+        let other = draw(&mut term, &mut video, "them", &Arc::new(I420::black(64, 36)));
+        assert!(sent(&other).contains("i=8,"));
+    }
 
     #[test]
     fn colours_map_to_the_xterm_palette() {
