@@ -196,3 +196,27 @@ fn bad_codes_are_refused() {
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("is not a call code"));
 }
+
+/// A secure server (https, so wss for the call's socket) must not stop the
+/// client: it once panicked choosing a TLS crypto provider. This server takes
+/// the connection and closes it, so the TLS handshake fails and the client
+/// carries on retrying until --seconds is up.
+#[test]
+fn a_secure_server_does_not_stop_the_client() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            drop(stream);
+        }
+    });
+    let out = Command::new(bin())
+        .args(["join", &format!("https://127.0.0.1:{port}/join/abc-def-ghj")])
+        .args(["--no-ui", "--test-devices", "--seconds", "3", "--name", "T"])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!stderr.contains("panicked"), "the client panicked: {stderr}");
+    assert!(!stderr.contains("CryptoProvider"), "{stderr}");
+    assert_ne!(out.status.code(), Some(101), "{stderr}");
+}

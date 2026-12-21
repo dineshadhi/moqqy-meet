@@ -105,6 +105,9 @@ struct CallArgs {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
+    // rustls can't choose between the two providers in the build by itself,
+    // and the secure WebSocket to the meet server needs one.
+    let _ = rustls::crypto::ring::default_provider().install_default();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()

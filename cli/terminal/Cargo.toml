@@ -24,6 +24,9 @@ moqqy-meet-media = { path = "../media", default-features = false }
 # The publisher and subscriber: moqqy's Tokio driver, over WebTransport.
 moqqy = { version = "0.2.0", default-features = false, features = ["quinn", "tokio"] }
 rustls-pki-types = { version = "1", features = ["std"] }
+# Two crypto providers end up in the build (ring and aws-lc-rs), so main
+# picks ring for every TLS connection.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 clap = { version = "4.5", features = ["derive", "env"] }
 tokio = { version = "1.38", features = ["rt-multi-thread", "macros", "sync", "time", "net", "signal"] }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
