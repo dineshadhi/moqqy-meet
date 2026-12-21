@@ -90,7 +90,9 @@ pub enum MoqEvent {
     /// trying), as the protocol's mediaState.
     State(&'static str, Option<String>),
     /// A session is ready: start runs of what is on.
-    Connected,
+    Connected(ConnectInfo),
+    /// The connection's numbers, about once a second.
+    Stats(crate::stats::Sample),
     /// Someone subscribed to one of our tracks: send a keyframe (video) or
     /// start a group (audio) now.
     Subscribed(Kind),
@@ -99,6 +101,16 @@ pub enum MoqEvent {
         group: u64,
         payload: bytes::Bytes,
     },
+}
+
+/// What the relay said about itself when the session opened.
+#[derive(Debug, Clone)]
+pub struct ConnectInfo {
+    pub webtransport: bool,
+    pub software: Option<String>,
+    /// The data center in the CONNECT response's cf-ray, if the relay is
+    /// behind Cloudflare and sent one.
+    pub ray_colo: Option<String>,
 }
 
 pub struct MoqOptions {
@@ -231,8 +243,13 @@ async fn session(
         w.retry_at = Some(Instant::now());
     }
     let _ = events.send(MoqEvent::State("connected", None));
-    let _ = events.send(MoqEvent::Connected);
+    let _ = events.send(MoqEvent::Connected(ConnectInfo {
+        webtransport: client.is_webtransport(),
+        software: client.peer_implementation(),
+        ray_colo: crate::stats::colo_from_headers(client.response_headers()),
+    }));
     let mut tick = tokio::time::interval(Duration::from_millis(250));
+    let mut sampled = Instant::now() - Duration::from_secs(1);
     loop {
         tokio::select! {
             event = client.next_event() => {
@@ -322,6 +339,20 @@ async fn session(
                 }
             }
             _ = tick.tick() => {
+                if sampled.elapsed() >= Duration::from_secs(1) {
+                    sampled = Instant::now();
+                    if let Some(s) = client.stats() {
+                        let _ = events.send(MoqEvent::Stats(crate::stats::Sample {
+                            rtt: s.rtt,
+                            min_rtt: s.min_rtt,
+                            sent_packets: s.sent_packets,
+                            lost_packets: s.lost_packets,
+                            retransmitted_bytes: s.retransmitted_bytes,
+                            send_rate: s.estimated_send_rate,
+                            queued_bytes: client.queued_bytes(),
+                        }));
+                    }
+                }
                 subscribe_due(&mut client, &mut subscriber, wanted, &mut by_id);
                 if client.flush().await.is_err() {
                     return Ended::Lost("the network stopped".into());

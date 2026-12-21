@@ -19,7 +19,8 @@
 //
 // Copyright the moqqy authors. Licensed under MIT OR Apache-2.0.
 
-import { Room, isMediaSupported, openCamera, openMicrophone, openRelaySession, openScreen, parseCode, CAMERA_CONSTRAINTS } from "./moqqy/meet/index.js";
+import { Room, findRelayLocation, isMediaSupported, timeRelay, openCamera, openMicrophone, openRelaySession, openScreen, parseCode, CAMERA_CONSTRAINTS } from "./moqqy/meet/index.js";
+import { DELAY_NOTE, connectionLine, personRows, receiveLine, selfRows, sendLine, sendRows } from "./stats-view.js";
 import { fitTiles } from "./layout.js";
 
 const $ = (id) => document.getElementById(id);
@@ -762,7 +763,7 @@ function makeTile(key, media, { screen = false } = {}) {
   const spinner = el("span", "tile-spinner");
   spinner.setAttribute("aria-hidden", "true");
   waiting.append(spinner, el("span", "tile-waiting-text"));
-  tile.append(media, avatar, label, hand, waiting);
+  tile.append(media, avatar, label, hand, waiting, makeStatsBox());
   // Camera tiles can move between their normal position and the stage.
   if (key !== "screen-self") {
     const actions = el("div", "tile-actions");
@@ -1254,6 +1255,124 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+// ---------------------------------------------------------------------
+// Stats: a line on each tile, the full numbers on hover
+// ---------------------------------------------------------------------
+
+const stats = { on: false, timer: 0, busy: false, where: null, whereFor: null, httpRtt: null, timedAt: 0, timing: false };
+
+/** The stats line and its panel, inside a tile; hidden until Stats is on. */
+function makeStatsBox() {
+  const box = el("div", "tile-stats");
+  const lineButton = el("button", "tile-stats-line");
+  lineButton.type = "button";
+  lineButton.title = "Show all the numbers";
+  // Touch screens have no hover: a tap opens the panel instead.
+  lineButton.onclick = (e) => {
+    e.stopPropagation();
+    box.classList.toggle("open");
+  };
+  lineButton.ondblclick = (e) => e.stopPropagation();
+  const panel = el("div", "tile-stats-panel");
+  box.append(lineButton, panel);
+  return box;
+}
+
+function renderStats(tile, text, rows, note) {
+  const box = tile?.querySelector(".tile-stats");
+  if (!box) return;
+  const lineButton = box.querySelector(".tile-stats-line");
+  if (lineButton.textContent !== text) lineButton.textContent = text;
+  box.hidden = !text;
+  const list = el("dl");
+  for (const row of rows) {
+    if (row.heading) {
+      list.append(el("dt", "heading", row.heading));
+      continue;
+    }
+    const [label, value] = row;
+    list.append(el("dt", label ? "" : "note-label", label), el("dd", label ? "" : "note", value));
+  }
+  const panel = box.querySelector(".tile-stats-panel");
+  panel.replaceChildren(list, ...(note ? [el("p", "note", note)] : []));
+}
+
+async function refreshStats() {
+  if (!stats.on || !room || stats.busy) return;
+  stats.busy = true;
+  try {
+    // The relay's data center, once for each relay the call uses.
+    if (room.relay && stats.whereFor !== room.relay) {
+      stats.whereFor = room.relay;
+      stats.where = null;
+      const relay = room.relay;
+      findRelayLocation(relay).then((where) => {
+        if (stats.whereFor === relay) stats.where = where;
+      });
+    }
+    const s = await room.getStats();
+    if (!stats.on) return;
+    // Chrome's WebTransport reports no round trip for the call: time one
+    // over HTTP to the relay's host instead, every 5 seconds.
+    if (s.connection.rttMs === null && room.relay) {
+      if (!stats.timing && performance.now() - stats.timedAt > 5000) {
+        stats.timing = true;
+        stats.timedAt = performance.now();
+        timeRelay(room.relay).then((rtt) => {
+          stats.timing = false;
+          if (rtt !== null) stats.httpRtt = rtt;
+        });
+      }
+      if (stats.httpRtt !== null) {
+        s.connection.rttMs = stats.httpRtt;
+        s.connection.rttSource = "http";
+      }
+    }
+    const top = $("call-relay");
+    top.textContent = connectionLine(s, stats.where);
+    top.hidden = !top.textContent;
+    const sending = sendLine(s);
+    renderStats(selfTile, sending && `You send ${sending}`, selfRows(s, stats.where));
+    if (selfScreenTile) {
+      const screen = sendLine(s, "screen");
+      renderStats(selfScreenTile, screen && `You share ${screen}`, sendRows(s, ["screen"]));
+    }
+    const byId = new Map(s.receive.map((person) => [person.id, person]));
+    for (const [id, peer] of call.peers) {
+      const person = byId.get(id);
+      renderStats(peer.tile, receiveLine(person, "video"), personRows(person, ["video", "audio"]), DELAY_NOTE);
+      if (peer.screenTile) renderStats(peer.screenTile, receiveLine(person, "screen"), personRows(person, ["screen"]), DELAY_NOTE);
+    }
+  } catch (e) {
+    console.warn("stats:", e);
+  } finally {
+    stats.busy = false;
+  }
+}
+
+function setStats(on) {
+  stats.on = on;
+  $("view-call").classList.toggle("stats-on", on);
+  const button = $("ctl-stats");
+  button.setAttribute("aria-pressed", String(on));
+  button.classList.toggle("active", on);
+  clearInterval(stats.timer);
+  stats.timer = 0;
+  if (on) {
+    refreshStats();
+    stats.timer = setInterval(refreshStats, 1000);
+  } else {
+    $("call-relay").hidden = true;
+    for (const box of document.querySelectorAll(".tile-stats.open")) box.classList.remove("open");
+  }
+}
+
+function stopStats() {
+  if (stats.on) setStats(false);
+}
+
+$("ctl-stats").onclick = () => setStats(!stats.on);
+
 /** A call's address. Old /r/<code> links still open the call. */
 const callPath = (c) => `/join/${c}`;
 const meetingLink = () => `${location.origin}${callPath(code)}`;
@@ -1284,6 +1403,7 @@ function showReady() {
 
 function stopEverything() {
   clearInterval(clockTimer);
+  stopStats();
   for (const t of [local.cam, local.mic, local.screen]) t?.stop();
   local.cam = local.mic = local.screen = null;
   $("ready").hidden = true;
@@ -1555,8 +1675,40 @@ window.meetApp = {
         : [],
       chat: call.chat.map((m) => ({ kind: m.kind, name: m.name, text: m.text })),
       tiles: [...document.querySelectorAll("#view-call .tile:not(.leaving)")].map((t) => t.dataset.key),
+      stats: {
+        on: stats.on,
+        where: stats.where,
+        relayLine: $("call-relay").hidden ? null : $("call-relay").textContent,
+        lines: Object.fromEntries(
+          [...document.querySelectorAll("#view-call .tile:not(.leaving)")].map((t) => [t.dataset.key, t.querySelector(".tile-stats:not([hidden]) .tile-stats-line")?.textContent ?? null]),
+        ),
+      },
       config,
     };
+  },
+  /** What this browser's WebTransport getStats() gives, on a session of its own to the call's relay (for tests). */
+  async transportStatsProbe() {
+    if (!room?.relay) return null;
+    const wt = new WebTransport(room.relay, { protocols: ["moqt-18"] });
+    try {
+      await wt.ready;
+      if (typeof wt.getStats !== "function") return { getStats: false };
+      await new Promise((r) => setTimeout(r, 500));
+      const stats = await wt.getStats();
+      const out = {};
+      for (const key in stats) out[key] = typeof stats[key] === "bigint" ? Number(stats[key]) : stats[key];
+      return { getStats: true, stats: out };
+    } catch (e) {
+      return { getStats: typeof wt.getStats === "function", error: String(e?.message ?? e) };
+    } finally {
+      try { wt.close(); } catch { /* Closed already. */ }
+    }
+  },
+  /** room.getStats() without the relay URL, which holds the relay's token. */
+  async roomStats() {
+    const s = await room?.getStats();
+    if (s) delete s.connection.relayUrl;
+    return s ?? null;
   },
 };
 

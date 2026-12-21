@@ -192,6 +192,46 @@ fn two_terminals_see_hear_and_chat() {
         "Bo's 480p reaches Ada"
     );
 
+    // The stats view's numbers: the relay connection, what Bo sends and
+    // what arrives from Ada.
+    let stats = &summary["stats"];
+    let relay = &stats["relay"];
+    assert_eq!(relay["transport"], "WebTransport", "{stats}");
+    assert!(
+        relay["software"].as_str().is_some_and(|s| s.starts_with("moqqy")),
+        "{stats}"
+    );
+    assert!(relay["rtt_ms"].is_u64(), "{stats}");
+    assert!(relay["sent_packets"].as_u64().unwrap() > 50, "{stats}");
+    assert!(relay["connected_ms"].as_u64().unwrap() > 1000, "{stats}");
+    assert_eq!(relay["reconnects"], 0, "{stats}");
+    assert!(relay["location"].is_null(), "a local relay has no data center: {stats}");
+    let sent = &stats["send"]["video"];
+    assert_eq!(sent["codec"], "vp8", "{stats}");
+    assert!(
+        sent["fps"].as_f64().unwrap() > 5.0 && sent["bitrate"].as_f64().unwrap() > 10_000.0,
+        "{stats}"
+    );
+    assert!(
+        stats["send"]["audio"]["bitrate"].as_f64().unwrap() > 10_000.0,
+        "{stats}"
+    );
+    let from_ada = stats["receive"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["name"] == "Ada")
+        .expect("stats for Ada");
+    let video = &from_ada["video"];
+    assert!(video["fps"].as_f64().unwrap() > 5.0, "{stats}");
+    assert!(video["bitrate"].as_f64().unwrap() > 10_000.0, "{stats}");
+    assert!(video["width"].as_u64().unwrap() > 0, "{stats}");
+    assert!(
+        video["delay_ms"].as_i64().unwrap() < 5000,
+        "same machine, same clock: {stats}"
+    );
+    assert!(from_ada["audio"]["frames"].as_u64().unwrap() > 50, "{stats}");
+
     // Ada saw Bo, with pictures, while he was there.
     assert!(
         ada_rest

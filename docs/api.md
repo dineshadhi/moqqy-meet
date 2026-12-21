@@ -33,6 +33,7 @@ The app in [`public/`](../public) is a complete example built on this API.
 - [Chat and app data](#chat-and-app-data)
 - [Devices](#devices)
 - [Meeting codes](#meeting-codes)
+- [Call stats](#call-stats)
 - [Errors and end reasons](#errors-and-end-reasons)
 - [Room server on Cloudflare](#room-server-on-cloudflare)
 - [Room server elsewhere](#room-server-elsewhere)
@@ -98,6 +99,7 @@ new Room(options: RoomOptions)
 | `mediaError` | The last relay connection error, or `null` once connected. |
 | `mediaSupported` | Whether this browser can send and receive media. |
 | `audioBlocked` | Whether the browser is holding back sound until a click. |
+| `mediaReconnects` | Times the relay connection came back after dropping in this call. |
 
 ### Methods
 
@@ -108,6 +110,7 @@ new Room(options: RoomOptions)
 | `sendMessage(text)` | Sends a chat line. Returns whether it was sent. |
 | `sendSignal(data, { to })` | Sends app data (JSON, at most 4 KB) to everyone else, or to one person. Not kept. |
 | `startAudio()` | Starts sound. Call it from a click. |
+| `getStats()` | The relay connection, what you send and what arrives from each person. See [Call stats](#call-stats). |
 
 You can publish your camera and microphone before `join()`; they go out as
 soon as the call connects.
@@ -257,6 +260,42 @@ After a network change the server can still see the old connection as open
 for a while. The Room proves the reconnect is its own with a secret token from
 its last welcome, and the server then replaces the old connection rather than
 adding the person a second time. Nobody, you included, sees you twice.
+
+## Call stats
+
+`await room.getStats()` returns what a stats view shows. Rates (bits and
+frames per second, recent loss) are since the previous call, so call it
+about once a second; the first call has `null` rates. A field the browser
+does not report is `null`.
+
+```js
+const s = await room.getStats();
+s.connection; // state, relayHost, draft, transport, relaySoftware, connectedForMs, reconnects,
+              // rttMs, minRttMs, packetsSent, packetsLost, lossRate, recentLossRate,
+              // sendRate (bits/s, the browser's estimate), queuedBytes, droppedGroups
+s.send.video; // codec, width, height, fps, bitrate, frames, dropped, encodeQueue (also audio, screen)
+s.receive;    // [{ id, name, tracks: { video, audio, screen } }], each with codec, width, height,
+              // fps, bitrate, delayMs, lateGroups, skippedGroups, late, dropped, freezes, freezeMs, buffered
+```
+
+`delayMs` is capture to screen (or speaker): the capture time in each frame
+against this device's clock, so it is off by however much the two clocks
+disagree. A freeze is a gap of over 600 ms between pictures.
+
+`findRelayLocation(room.relay)` finds the Cloudflare data center serving a
+relay on Cloudflare, from the relay host's `/cdn-cgi/trace`. That is a
+request of its own, not the call's connection: it nearly always reaches the
+same data center, but it isn't guaranteed. If the relay's host won't answer
+the page, it asks the page's own host instead and says so with
+`source: "page"`. It resolves with `{ colo: "MAA", city: "Chennai", name:
+"MAA, Chennai", source: "relay" }`, or `null`. `coloName(code)` gives the
+same name for a code.
+
+Chrome's WebTransport has no `getStats()` yet, so in Chrome the connection's
+`rttMs`, loss and `sendRate` are `null`. `timeRelay(room.relay)` times a
+round trip to the relay's host over HTTP instead (two requests for
+`/cdn-cgi/trace`, timing the second): close to the call's round trip, but on
+a connection of its own.
 
 ## Errors and end reasons
 

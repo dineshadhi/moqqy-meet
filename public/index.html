@@ -33,6 +33,7 @@
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M4 7.5h9a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM15 11l6-3v9l-6-3M8.5 10v5M6 12.5h5"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></symbol>
   <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+  <symbol id="i-stats" viewBox="0 0 24 24"><path d="M4 20.5h16M6.5 17V12M11 17V6.5M15.5 17v-7.5M20 17V9"/></symbol>
   <symbol id="i-tuck" viewBox="0 0 24 24"><path d="M14 10l6-6M14 10V5.5M14 10h4.5M10 14l-6 6M10 14v4.5M10 14H5.5"/></symbol>
 </svg>
 
@@ -141,6 +142,7 @@
           <svg aria-hidden="true"><use href="#i-link"/></svg><span></span>
         </button>
         <button id="call-sound" class="button small" type="button" hidden>Turn on sound</button>
+        <span class="call-relay" id="call-relay" title="The relay's data center and the round trip to it" hidden></span>
         <span class="call-clock" id="call-clock"></span>
       </div>
       <div id="call-banner" class="call-banner" role="status" aria-atomic="true">
@@ -167,6 +169,7 @@
           <button id="ctl-settings" class="ctl" type="button" title="Camera and microphone"><svg aria-hidden="true"><use href="#i-gear"/></svg><span>Devices</span></button>
         </div>
         <div class="controls-group">
+          <button id="ctl-stats" class="ctl" type="button" aria-pressed="false" title="Connection and video stats"><svg aria-hidden="true"><use href="#i-stats"/></svg><span>Stats</span></button>
           <button id="ctl-chat" class="ctl" type="button" aria-pressed="false" title="Chat"><svg aria-hidden="true"><use href="#i-chat"/></svg><span>Chat</span><b class="badge" id="chat-badge" hidden></b></button>
           <button id="ctl-people" class="ctl" type="button" aria-pressed="false" title="People"><svg aria-hidden="true"><use href="#i-people"/></svg><span>People</span><b class="count" id="people-count">1</b></button>
           <button id="ctl-leave" class="ctl leave" type="button" title="Leave the meeting"><svg aria-hidden="true"><use href="#i-leave"/></svg><span>Leave</span></button>

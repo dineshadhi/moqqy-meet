@@ -1736,24 +1736,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "moqqy"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b3d5a5ff6649f67cbeb68e4f4fa17311f566dda9246df785ab36ade7e795e94a"
-dependencies = [
- "bytes",
- "quinn-proto",
- "rand 0.10.5",
- "rustls",
- "rustls-pki-types",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "url",
- "webpki-roots 1.0.12",
-]
-
-[[package]]
 name = "moqqy-meet-cli"
 version = "0.1.0"
 dependencies = [
@@ -1763,8 +1745,8 @@ dependencies = [
  "fast_image_resize",
  "futures-util",
  "image",
- "moqqy",
  "moqqy-meet-media",
+ "moqqy-rs",
  "ratatui",
  "ratatui-image",
  "rcgen",
@@ -1798,6 +1780,34 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "zune-jpeg",
+]
+
+[[package]]
+name = "moqqy-proto"
+version = "0.2.0"
+source = "git+https://github.com/dineshadhi/moqqy?rev=1b8a3e740b67b550cda985033de18a70582e4132#1b8a3e740b67b550cda985033de18a70582e4132"
+dependencies = [
+ "bytes",
+ "quinn-proto",
+ "rustls",
+ "rustls-pki-types",
+ "thiserror 2.0.21",
+ "tracing",
+ "url",
+ "webpki-roots 1.0.12",
+]
+
+[[package]]
+name = "moqqy-rs"
+version = "0.2.0"
+source = "git+https://github.com/dineshadhi/moqqy?rev=1b8a3e740b67b550cda985033de18a70582e4132#1b8a3e740b67b550cda985033de18a70582e4132"
+dependencies = [
+ "bytes",
+ "moqqy-proto",
+ "rustls-pki-types",
+ "thiserror 2.0.21",
+ "tokio",
+ "url",
 ]
 
 [[package]]

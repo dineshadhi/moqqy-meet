@@ -5,13 +5,14 @@ use crate::local::Local;
 use crate::moq::{self, Kind, MoqCommand, MoqEvent, MoqOptions, SubKey};
 use crate::protocol::{self, ChatLine, Person, SelfState, ServerMessage, Welcome};
 use crate::signaling::{self, Command, Event};
+use crate::stats;
 use moqqy_meet_media::frame::{now_micros, Frame};
 use moqqy_meet_media::image::{fit_size, I420};
 use moqqy_meet_media::opus::{AudioFramer, Decoder as OpusDecoder};
 use moqqy_meet_media::video::{VideoDecoder, VideoEncoder};
 use rustls_pki_types::CertificateDer;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
@@ -32,6 +33,9 @@ pub struct PersonView {
     pub level: f32,
     /// When they left on purpose or ran out of grace time.
     pub away_since: Option<Instant>,
+    /// What arrives from them, for the stats view.
+    pub video_stats: stats::Track,
+    pub audio_stats: stats::Track,
 }
 
 #[derive(Clone, Debug)]
@@ -62,6 +66,10 @@ pub struct View {
     pub sent_frames: u64,
     pub received_frames: u64,
     pub relay: Option<String>,
+    /// The relay connection and what you send, for the stats view.
+    pub net: stats::Net,
+    pub send_video: stats::Track,
+    pub send_audio: stats::Track,
 }
 
 impl View {
@@ -129,6 +137,7 @@ pub fn start(options: CallOptions, local: Arc<Mutex<Local>>) -> Result<Call, Str
         welcome: None,
         subs: BTreeSet::new(),
         decoders: HashMap::new(),
+        relay_url: None,
         last_run: 0,
         runs: HashMap::new(),
         video_tx: None,
@@ -153,7 +162,9 @@ struct Task {
     moq: Option<mpsc::Sender<MoqCommand>>,
     welcome: Option<Welcome>,
     subs: BTreeSet<SubKey>,
-    decoders: HashMap<SubKey, std::sync::mpsc::SyncSender<(u64, bytes::Bytes)>>,
+    decoders: HashMap<SubKey, Decoder>,
+    /// The relay the media connection uses.
+    relay_url: Option<String>,
     last_run: u64,
     /// Runs being published now.
     runs: HashMap<Kind, u64>,
@@ -227,6 +238,14 @@ impl Task {
                 if let (true, Some(relay)) = (first || prefix_changed, relay.clone()) {
                     if let Some(tx) = self.moq.take() {
                         let _ = tx.try_send(MoqCommand::Close);
+                    }
+                    self.relay_url = Some(relay.clone());
+                    {
+                        let mut v = self.view.lock().unwrap();
+                        v.net.relay_host = url::Url::parse(&relay)
+                            .ok()
+                            .and_then(|u| u.host_str().map(str::to_string));
+                        v.net.location = None;
                     }
                     let (tx, rx) = moq::start(MoqOptions {
                         relay,
@@ -354,11 +373,24 @@ impl Task {
                 key: key.clone(),
                 namespace,
             });
+            // A new run starts its numbers afresh.
+            if let Some(p) = self.view.lock().unwrap().people.get_mut(&key.peer) {
+                match key.kind {
+                    Kind::Video => p.video_stats.reset(),
+                    Kind::Audio => p.audio_stats.reset(),
+                }
+            }
+            let queued = Arc::new(AtomicUsize::new(0));
             let tx = match key.kind {
-                Kind::Video => spawn_video_decoder(key.peer.clone(), self.view.clone()),
-                Kind::Audio => spawn_audio_decoder(key.peer.clone(), self.local.lock().unwrap().mixer.clone()),
+                Kind::Video => spawn_video_decoder(key.peer.clone(), self.view.clone(), queued.clone()),
+                Kind::Audio => spawn_audio_decoder(
+                    key.peer.clone(),
+                    self.local.lock().unwrap().mixer.clone(),
+                    self.view.clone(),
+                    queued.clone(),
+                ),
             };
-            self.decoders.insert(key, tx);
+            self.decoders.insert(key, Decoder { tx, queued });
         }
         self.subs = want;
     }
@@ -381,20 +413,78 @@ impl Task {
                     }
                 }
                 if state != "connected" {
+                    self.view.lock().unwrap().net.connected_at = None;
                     // What was published on the lost session is gone.
                     self.runs.clear();
                     self.me.lock().unwrap().media.clear();
                 }
                 self.send_update();
             }
-            MoqEvent::Connected => self.start_runs().await,
+            MoqEvent::Connected(info) => {
+                self.on_connected(info);
+                self.start_runs().await;
+            }
+            MoqEvent::Stats(sample) => {
+                let queued_frames = self.moq.as_ref().map_or(0, |m| m.max_capacity() - m.capacity());
+                let mut v = self.view.lock().unwrap();
+                v.net.update(&sample);
+                v.net.queued_frames = queued_frames;
+            }
             MoqEvent::Subscribed(Kind::Video) => self.force_key.store(true, Ordering::Relaxed),
             MoqEvent::Subscribed(Kind::Audio) => self.new_audio_group.store(true, Ordering::Relaxed),
             MoqEvent::Object { key, group, payload } => {
-                if let Some(tx) = self.decoders.get(&key) {
-                    let _ = tx.try_send((group, payload));
+                let fresh = {
+                    let mut v = self.view.lock().unwrap();
+                    match v.people.get_mut(&key.peer) {
+                        Some(p) => match key.kind {
+                            Kind::Video => p.video_stats.object(group, payload.len()),
+                            Kind::Audio => p.audio_stats.object(group, payload.len()),
+                        },
+                        None => true,
+                    }
+                };
+                if let (true, Some(d)) = (fresh, self.decoders.get(&key)) {
+                    if d.tx.try_send((group, payload)).is_ok() {
+                        d.queued.fetch_add(1, Ordering::Relaxed);
+                    }
                 }
             }
+        }
+    }
+
+    /// A media session opened: what the relay said about itself, and where
+    /// it is. The cf-ray of the call's own connection names the data center
+    /// when the relay is behind Cloudflare; otherwise the relay's host is
+    /// asked for /cdn-cgi/trace, once per relay.
+    fn on_connected(&mut self, info: moq::ConnectInfo) {
+        let ask = {
+            let mut v = self.view.lock().unwrap();
+            v.net.connected(Instant::now());
+            v.net.transport = Some(if info.webtransport { "WebTransport" } else { "QUIC" });
+            v.net.software = info.software;
+            match info.ray_colo {
+                Some(colo) => {
+                    v.net.location = Some(stats::Location {
+                        colo,
+                        source: stats::Source::Connection,
+                    });
+                    false
+                }
+                None => v.net.location.is_none(),
+            }
+        };
+        if let (true, Some(relay)) = (ask, self.relay_url.clone()) {
+            let view = self.view.clone();
+            tokio::spawn(async move {
+                let Some(colo) = stats::trace(&relay).await else { return };
+                let mut v = view.lock().unwrap();
+                if v.net.location.is_none() {
+                    v.net.location = Some(stats::Location {
+                        colo,
+                        source: stats::Source::Trace,
+                    });
+                }
+            });
         }
     }
 
@@ -536,6 +626,22 @@ impl Task {
         for p in v.people.values_mut() {
             p.level = mixer.take_level(&p.person.id).max(p.level * 0.5);
         }
+        let now = Instant::now();
+        for (key, d) in &self.decoders {
+            if let Some(p) = v.people.get_mut(&key.peer) {
+                let t = match key.kind {
+                    Kind::Video => &mut p.video_stats,
+                    Kind::Audio => &mut p.audio_stats,
+                };
+                t.buffered = d.queued.load(Ordering::Relaxed);
+            }
+        }
+        for p in v.people.values_mut() {
+            p.video_stats.tick(now);
+            p.audio_stats.tick(now);
+        }
+        v.send_video.tick(now);
+        v.send_audio.tick(now);
         if v.notice
             .as_ref()
             .is_some_and(|(_, at)| at.elapsed() > Duration::from_secs(4))
@@ -587,23 +693,38 @@ impl Task {
                 };
                 for f in frames {
                     let new_group = f.keyframe;
+                    let codec = f.config.as_ref().map(|c| c.codec.clone());
+                    let payload = f.pack();
+                    let size = payload.len() as u64;
                     if vmoq
                         .try_send(MoqCommand::Frame {
                             kind: Kind::Video,
                             new_group,
-                            payload: f.pack(),
+                            payload,
                         })
                         .is_ok()
                     {
-                        view.lock().unwrap().sent_frames += 1;
-                    } else if new_group {
-                        // A lost keyframe would leave viewers stuck: ask again.
-                        force_key.store(true, Ordering::Relaxed);
+                        let mut v = view.lock().unwrap();
+                        v.sent_frames += 1;
+                        v.send_video.frames += 1;
+                        v.send_video.bytes += size;
+                        v.send_video.width = w;
+                        v.send_video.height = h;
+                        if codec.is_some() {
+                            v.send_video.codec = codec;
+                        }
+                    } else {
+                        view.lock().unwrap().send_video.dropped += 1;
+                        if new_group {
+                            // A lost keyframe would leave viewers stuck: ask again.
+                            force_key.store(true, Ordering::Relaxed);
+                        }
                     }
                 }
             }
         }));
         let new_group = self.new_audio_group.clone();
+        let view = self.view.clone();
         self.audio_tx = Some(std::thread::spawn(move || {
             let Ok(mut framer) = AudioFramer::new(AUDIO_BITRATE) else {
                 return;
@@ -614,14 +735,20 @@ impl Task {
                 }
                 let Ok(out) = framer.push(&samples, at) else { continue };
                 for o in out {
+                    let payload = o.frame.pack();
+                    let size = payload.len() as u64;
                     let cmd = MoqCommand::Frame {
                         kind: Kind::Audio,
                         new_group: o.new_group,
-                        payload: o.frame.pack(),
+                        payload,
                     };
                     if moq.blocking_send(cmd).is_err() {
                         return;
                     }
+                    let mut v = view.lock().unwrap();
+                    v.send_audio.frames += 1;
+                    v.send_audio.bytes += size;
+                    v.send_audio.codec.get_or_insert_with(|| "opus".into());
                 }
             }
         }));
@@ -669,16 +796,40 @@ fn upsert(v: &mut View, peer: Person) {
     entry.person = peer;
 }
 
+/// A person's track decoder, and how many objects wait for it.
+struct Decoder {
+    tx: std::sync::mpsc::SyncSender<(u64, bytes::Bytes)>,
+    queued: Arc<AtomicUsize>,
+}
+
+/// Capture to now, in ms, by the sender's clock and this one.
+fn delay_ms(timestamp: u64) -> i64 {
+    (now_micros() as i64 - timestamp as i64) / 1000
+}
+
 /// Decodes one person's video run, keeping their latest picture.
-fn spawn_video_decoder(peer: String, view: Arc<Mutex<View>>) -> std::sync::mpsc::SyncSender<(u64, bytes::Bytes)> {
+fn spawn_video_decoder(
+    peer: String,
+    view: Arc<Mutex<View>>,
+    queued: Arc<AtomicUsize>,
+) -> std::sync::mpsc::SyncSender<(u64, bytes::Bytes)> {
     let (tx, rx) = std::sync::mpsc::sync_channel::<(u64, bytes::Bytes)>(120);
     std::thread::spawn(move || {
         let mut decoder: Option<VideoDecoder> = None;
         let mut codec = String::new();
         let mut group = None;
         let mut waiting_for_key = true;
+        let dropped = |view: &Arc<Mutex<View>>| {
+            if let Some(p) = view.lock().unwrap().people.get_mut(&peer) {
+                p.video_stats.dropped += 1;
+            }
+        };
         while let Ok((g, payload)) = rx.recv() {
-            let Ok(frame) = Frame::unpack(&payload) else { continue };
+            queued.fetch_sub(1, Ordering::Relaxed);
+            let Ok(frame) = Frame::unpack(&payload) else {
+                dropped(&view);
+                continue;
+            };
             if group.is_some_and(|old| g < old) {
                 continue;
             }
@@ -687,6 +838,7 @@ fn spawn_video_decoder(peer: String, view: Arc<Mutex<View>>) -> std::sync::mpsc:
                 waiting_for_key = true;
             }
             if waiting_for_key && !frame.keyframe {
+                dropped(&view);
                 continue;
             }
             if let (true, Some(config)) = (frame.keyframe, &frame.config) {
@@ -712,12 +864,19 @@ fn spawn_video_decoder(peer: String, view: Arc<Mutex<View>>) -> std::sync::mpsc:
                     let mut v = view.lock().unwrap();
                     v.received_frames += 1;
                     if let Some(p) = v.people.get_mut(&peer) {
+                        let now = Instant::now();
+                        p.video_stats.picture(now, picture.width, picture.height);
+                        p.video_stats.delay_ms = Some(delay_ms(frame.timestamp));
+                        p.video_stats.codec = Some(codec.clone());
                         p.video = Some(Arc::new(picture));
-                        p.video_at = Some(Instant::now());
+                        p.video_at = Some(now);
                     }
                 }
                 Ok(None) => {}
-                Err(_) => waiting_for_key = true,
+                Err(_) => {
+                    waiting_for_key = true;
+                    dropped(&view);
+                }
             }
         }
     });
@@ -735,12 +894,15 @@ fn set_video_error(view: &Arc<Mutex<View>>, peer: &str, error: Option<String>, c
 fn spawn_audio_decoder(
     peer: String,
     mixer: Arc<moqqy_meet_media::audio::Mixer>,
+    view: Arc<Mutex<View>>,
+    queued: Arc<AtomicUsize>,
 ) -> std::sync::mpsc::SyncSender<(u64, bytes::Bytes)> {
     let (tx, rx) = std::sync::mpsc::sync_channel::<(u64, bytes::Bytes)>(200);
     std::thread::spawn(move || {
         let Ok(mut decoder) = OpusDecoder::new() else { return };
         let mut group = None;
         while let Ok((g, payload)) = rx.recv() {
+            queued.fetch_sub(1, Ordering::Relaxed);
             if group.is_some_and(|old| g < old) {
                 continue;
             }
@@ -753,6 +915,13 @@ fn spawn_audio_decoder(
             }
             if let Ok(samples) = decoder.decode(&frame.data) {
                 mixer.push(&peer, &samples);
+                if let Some(p) = view.lock().unwrap().people.get_mut(&peer) {
+                    p.audio_stats.frames += 1;
+                    p.audio_stats.delay_ms = Some(delay_ms(frame.timestamp));
+                    p.audio_stats.codec.get_or_insert_with(|| "opus".into());
+                }
+            } else if let Some(p) = view.lock().unwrap().people.get_mut(&peer) {
+                p.audio_stats.dropped += 1;
             }
         }
     });
