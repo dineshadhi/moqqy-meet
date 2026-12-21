@@ -1,0 +1,27 @@
+# moqqy-meet in the terminal: start and join calls from a shell, with your
+# camera and microphone, in the same calls as the browser app.
+#
+#   terminal/  the `moqqy-meet` command and its terminal UI
+#   media/     cameras, microphones, speakers and codecs (libvpx, libopus,
+#              OpenH264, built from source)
+#
+# Pictures and sound go through the moqqy crate (moqqy-rs) to the call's
+# MoQ relay, in the same format as the browser app.
+[workspace]
+resolver = "2"
+members = ["terminal", "media"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/dineshadhi/moqqy-meet"
+homepage = "https://meet.moqqy.com"
+
+[profile.dev.package."*"]
+# Codecs and image conversion are too slow for a live call unoptimised.
+opt-level = 2
+
+[profile.dev]
+opt-level = 1

@@ -30,6 +30,21 @@ carries everyone's video and sound.
 
 <!-- dash-content-end -->
 
+## Calls from a terminal
+
+`moqqy-meet` in [`cli/`](cli) starts and joins the same calls from a
+terminal on macOS or Linux, with your camera and microphone, video drawn in
+the terminal and the chat beside it. People in a browser and in a terminal
+see and hear each other.
+
+```sh
+git clone --recurse-submodules https://github.com/dineshadhi/moqqy-meet
+cargo install --path moqqy-meet/cli/terminal
+moqqy-meet new                    # or: moqqy-meet join kfr-tmb-wad
+```
+
+See [cli/README.md](cli/README.md).
+
 ## Build your own call app
 
 Copy the `public/moqqy/` folder into your app. It is plain JavaScript
@@ -104,8 +119,8 @@ The rest of this file is about deploying the example app.
    call.
 
 Every push to your copy deploys again, through Cloudflare's Workers Builds.
-Anyone who opens your page can start a call on your relay; to limit that,
-add a key or a Turnstile check later ([Who may start a call](#who-may-start-a-call)).
+Anyone who opens your page can start a call on your relay
+([Who may start a call](#who-may-start-a-call)).
 
 What the button does for you: the Worker, the Durable Object and its
 migration, the build and deploy on every push, and a `workers.dev` address
@@ -129,8 +144,8 @@ the DNS record and the certificate. To keep it in code instead, add this to
 ### Change settings later
 
 Open the Worker in the dashboard, then **Settings > Variables and Secrets**,
-and add or change any setting from [Settings](#settings): a colour, who may
-start calls, and so on. Settings and secrets you set there stay across
+and add or change any setting from [Settings](#settings): a colour, the most
+people in a call, and so on. Settings and secrets you set there stay across
 deploys (`wrangler.jsonc` has `"keep_vars": true`). The title is the one
 setting kept in `wrangler.jsonc`, so change it there in your copy and push.
 
@@ -162,16 +177,13 @@ repository. Pull requests get a dry run. To use it in your own copy:
    Cloudflare creates its DNS record and certificate on the first deploy, as
    long as the zone is in the same account and has no record of that name
    yet. Without it the app is served at its `*.workers.dev` address.
-3. Add the secrets the app needs (`MOQ_RELAY_URL`, and `TURNSTILE_SECRET_KEY`
-   or `MEET_CREATE_KEY`) as repository secrets too. Each deploy uploads the
-   ones that are set as Worker secrets; ones that are not set keep their
-   value in Cloudflare.
+3. Add the relay secret, `MOQ_RELAY_URL`, as a repository secret too. Each
+   deploy uploads it as a Worker secret when it is set; when it is not set,
+   the Worker keeps the one it has in Cloudflare.
 4. Set any setting below as a repository variable of the same name. Each
    deploy sets the ones that are set.
 
-Deploys from the workflow need a Turnstile check to start a call unless the
-`MEET_CREATE` variable says otherwise, so a deploy never opens your relay to
-anyone by accident. A setting you set in GitHub wins over the dashboard on
+A setting you set in GitHub wins over the dashboard on
 every deploy. Run the same deploy yourself with
 `node scripts/deploy.mjs` (`--dry-run` to bundle only).
 
@@ -187,10 +199,6 @@ with `npx wrangler secret put NAME`.
 | `MEET_TITLE` | var | The name on the page and in the browser tab (60 characters at most) | `Moqqy Meet` |
 | `MEET_ACCENT` | var | The buttons' colour, `#rgb` or `#rrggbb` | `#1768ee` |
 | `MEET_FEATURES` | var | Which parts of the call are on: any of `chat`, `screen`, `hand`, comma-separated, or `none` | all three |
-| `MEET_CREATE` | var | Who may start a call: `open`, `key` or `turnstile` (see below) | picked from the secrets; `open` without one |
-| `MEET_CREATE_KEY` | secret | The key people type to start a call, for `key` | |
-| `TURNSTILE_SITE_KEY` | var | Your Turnstile widget's site key, for `turnstile` | |
-| `TURNSTILE_SECRET_KEY` | secret | Its secret key, for `turnstile` | |
 | `MEET_MAX_PARTICIPANTS` | var | The most people in one call; `0` for no limit | `0` |
 | `MEET_NAMESPACE_PREFIX` | var | Where calls live on the relay: `<prefix>/<code>/<person>` | `moqqy/meet` |
 | `MOQ_RELAY_URL` | secret | The relay token, or the relay URL with its token | none: chat only |
@@ -201,25 +209,10 @@ page.
 
 ### Who may start a call
 
-Joining a call only takes its link or code. Starting one is what you
-control with `MEET_CREATE`. With nothing set, anyone who opens the page can
-start a call, and every call uses your relay token, so add a key or a
-Turnstile check if your page's address is not just for people you know.
-
-- `open`: anyone who can open the page.
-- `key`: people who type the key you set in `MEET_CREATE_KEY`. Good for a
-  team or a family.
-- `turnstile`: anyone who passes a
-  [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) check,
-  which stops bots. In the dashboard, open **Turnstile > Add widget**, add
-  your hostname (the `workers.dev` one, your own domain, or both), and set
-  the widget's site key as the `TURNSTILE_SITE_KEY` var and its secret key
-  as the `TURNSTILE_SECRET_KEY` secret.
-
-Leave `MEET_CREATE` empty and it follows the secrets you set: both Turnstile
-keys mean `turnstile`, a create key means `key`, and neither means `open`. If you
-set `MEET_CREATE` to `key` or `turnstile` but its secret is missing, nobody
-can start a call until you add it; it does not quietly fall back to open.
+Anyone who can open the page, or who runs the terminal client (`cli/`)
+against it, can start a call, and joining one only takes its link or code.
+There is no setting to limit that. Every call uses your relay token, so keep
+that in mind if your page's address is not just for people you know.
 
 ### What to know about the relay token
 
@@ -235,7 +228,7 @@ billed to the accounts they belong to.
 
 ```sh
 cp .dev.vars.example .dev.vars   # then put your relay token in it (or leave it for chat only),
-                                 # anyone can start a call unless you add a MEET_CREATE_KEY
+                                 # anyone can start a call
 npm run dev
 ```
 
@@ -251,16 +244,18 @@ This runs the Worker and the real Durable Object under `wrangler dev` at
 | `public/moqqy/` | The library: moqqy's browser client and meet library, copied unchanged from moqqy at the commit in `VENDOR.json` |
 | `docs/api.md` | The library's API reference |
 | `worker/index.js` | The Worker: `/api/config`, the call routes at `/api/meet`, and the page for every other path |
-| `worker/config.js` | Reads the settings from the Worker's variables and decides who may start a call |
+| `worker/config.js` | Reads the settings from the Worker's variables |
 | `wrangler.jsonc` | The Worker's config: the Durable Object, the page's files and the title; other settings keep their defaults from `worker/config.js` |
 | `.dev.vars.example` | The secrets the Deploy to Cloudflare button asks for, and a start for `.dev.vars` |
 | `package.json` | `npm run dev`, `npm run deploy`, the tests, and under `cloudflare.bindings` the text the deploy page shows for each setting |
 | `test/` | Unit tests (`npm test`): the settings, the Worker routes and the room Durable Object under Node |
 | `e2e/worker.mjs` | The Worker under `wrangler dev` with a deployment's settings, joined by Room clients from Node |
 | `e2e/app.mjs` | Two people in one call in headless Chrome; with `MOQ_RELAY_URL` set, video and sound over MoQ both ways |
+| `cli/` | `moqqy-meet` for the terminal (Rust): `terminal/` is the command and its screens, `media/` the cameras, microphones and codecs (libvpx and libopus as submodules in `media/vendor`); see [cli/README.md](cli/README.md) |
+| `e2e/terminal.mjs` | The terminal and the browser app in one call in headless Chrome: video, sound and chat both ways |
 | `scripts/sync-moqqy.mjs` | Copies moqqy's client into `public/moqqy` and checks it is unchanged |
 | `scripts/deploy.mjs` | Deploys with the settings and secrets from the environment, then checks the address answers |
-| `.github/workflows/` | `ci.yml` runs every test; `deploy.yml` deploys `main` to meet.moqqy.com |
+| `.github/workflows/` | `ci.yml` runs every test; `terminal.yml` builds and tests `cli/` on Linux and macOS and runs `e2e/terminal.mjs`; `deploy.yml` deploys `main` to meet.moqqy.com |
 
 The page is plain JavaScript modules served as they are: no build step and
 no packages. The Worker only needs Wrangler to deploy.
@@ -284,6 +279,8 @@ npm test
 npm test                 # unit tests
 node e2e/worker.mjs      # the Worker and Durable Object under wrangler dev
 node e2e/app.mjs shots   # two people in headless Chrome (CHROME=path if it is not found)
+(cd cli && cargo test)   # the terminal client, and two terminals in one call
+node e2e/terminal.mjs    # a terminal and the browser app in one call (build cli/ first)
 ```
 
 CI runs all of them on every pull request, checks `public/moqqy` against

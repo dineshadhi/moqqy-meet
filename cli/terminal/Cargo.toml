@@ -1,0 +1,48 @@
+[package]
+name = "moqqy-meet-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Start and join moqqy-meet video calls in the terminal"
+publish = false
+default-run = "moqqy-meet"
+
+[[bin]]
+name = "moqqy-meet"
+path = "src/main.rs"
+
+[features]
+default = ["devices"]
+# Real cameras, microphones and speakers (off: test devices only).
+devices = ["moqqy-meet-media/devices"]
+
+[dependencies]
+moqqy-meet-media = { path = "../media", default-features = false }
+# The publisher and subscriber: moqqy's Tokio driver, over WebTransport.
+moqqy = { version = "0.2.0", default-features = false, features = ["quinn", "tokio"] }
+rustls-pki-types = { version = "1", features = ["std"] }
+# Two crypto providers end up in the build (ring and aws-lc-rs), so main
+# picks aws-lc-rs, the one moqqy uses, for every TLS connection.
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std"] }
+clap = { version = "4.5", features = ["derive", "env"] }
+tokio = { version = "1.38", features = ["rt-multi-thread", "macros", "sync", "time", "net", "signal"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+bytes = "1"
+url = "2"
+rand = "0.9"
+ratatui = "0.30"
+crossterm = "0.29"
+ratatui-image = { version = "12.0.0", default-features = false, features = ["crossterm"] }
+image = { version = "0.25", default-features = false }
+thiserror = "2"
+
+[dev-dependencies]
+rcgen = "0.14"
+tempfile = "3"

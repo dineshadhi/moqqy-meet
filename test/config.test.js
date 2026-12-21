@@ -1,20 +1,15 @@
 // A deployment's settings: reading them from the Worker's env, what the
-// page is told, and who may start a call.
+// page is told.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CLOUDFLARE_RELAY, FEATURES, TURNSTILE_ACTION, mayCreate, publicConfig, readConfig, relayUrl, roomOptions, sameSecret } from "../worker/config.js";
+import { CLOUDFLARE_RELAY, FEATURES, publicConfig, readConfig, relayUrl, roomOptions } from "../worker/config.js";
 
-const post = (body, headers = {}) =>
-  new Request("https://meet.example/api/meet", { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
-
-test("with nothing set, a deployment is a Moqqy Meet with every feature where anyone can start a call", () => {
+test("with nothing set, a deployment is a Moqqy Meet with every feature", () => {
   assert.deepEqual(readConfig({}), {
     title: "Moqqy Meet",
     accent: "#1768ee",
     features: [...FEATURES],
-    create: "open",
-    turnstileSiteKey: "",
     maxParticipants: 0,
     namespacePrefix: "moqqy/meet",
     relay: false,
@@ -53,67 +48,11 @@ test("features: a list, unknown names ignored, or none", () => {
   assert.deepEqual(readConfig({ MEET_FEATURES: "" }).features, [...FEATURES]);
 });
 
-test("who may start a call follows MEET_CREATE, or the secrets that are set", () => {
-  const turnstile = { TURNSTILE_SITE_KEY: "site", TURNSTILE_SECRET_KEY: "secret" };
-  // Nothing set: anyone can start a call, so a fresh deploy works.
-  assert.equal(readConfig({}).create, "open");
-  assert.equal(readConfig({ MEET_CREATE: "open" }).create, "open");
-  assert.equal(readConfig(turnstile).create, "turnstile");
-  assert.equal(readConfig({ MEET_CREATE_KEY: "k" }).create, "key");
-  assert.equal(readConfig({ ...turnstile, MEET_CREATE: "open" }).create, "open");
-  assert.equal(readConfig({ MEET_CREATE: "KEY", MEET_CREATE_KEY: "k" }).create, "key");
-  // A mode whose secret is missing does not quietly become open.
-  assert.equal(readConfig({ MEET_CREATE: "key" }).create, "closed");
-  assert.equal(readConfig({ MEET_CREATE: "turnstile", TURNSTILE_SITE_KEY: "site" }).create, "closed");
-  assert.equal(readConfig({ MEET_CREATE: "nobody" }).create, "closed");
-});
-
 test("the page is told no secrets", () => {
-  const env = { MEET_CREATE_KEY: "hunter2", TURNSTILE_SITE_KEY: "site", TURNSTILE_SECRET_KEY: "secret", MOQ_RELAY_URL: "https://relay.example/token", MEET_CREATE: "turnstile" };
-  const shown = publicConfig(readConfig(env));
-  const text = JSON.stringify(shown);
-  for (const secret of ["hunter2", "secret", "token"]) assert.ok(!text.includes(secret), `${secret} is not shown`);
-  assert.equal(shown.turnstileSiteKey, "site");
+  const shown = publicConfig(readConfig({ MOQ_RELAY_URL: "https://relay.example/token" }));
+  assert.ok(!JSON.stringify(shown).includes("token"), "the relay token is not shown");
+  assert.deepEqual(Object.keys(shown), ["title", "accent", "features", "maxParticipants", "media"]);
   assert.equal(shown.media, true);
-  assert.equal(publicConfig(readConfig({ ...env, MEET_CREATE: "key" })).turnstileSiteKey, "", "the site key only when Turnstile is the mode");
-});
-
-test("open and closed need no request body", async () => {
-  assert.equal(await mayCreate(post("not json"), { MEET_CREATE: "open" }, null), true);
-  assert.equal(await mayCreate(post("not json"), {}, null), true);
-  assert.equal(await mayCreate(post("not json"), { MEET_CREATE: "nobody" }, null), false);
-  assert.equal(await mayCreate(post({ key: "k" }), { MEET_CREATE: "key" }, null), false);
-});
-
-test("the key mode takes the exact key", async () => {
-  const env = { MEET_CREATE: "key", MEET_CREATE_KEY: "open sesame" };
-  assert.equal(await mayCreate(post({ key: "open sesame" }), env), true);
-  assert.equal(await mayCreate(post({ key: "open sesam" }), env), false);
-  assert.equal(await mayCreate(post({ key: "" }), env), false);
-  assert.equal(await mayCreate(post({ key: 42 }), env), false);
-  assert.equal(await mayCreate(post({}), env), false);
-  assert.equal(await mayCreate(post("garbage"), env), false);
-});
-
-test("the Turnstile mode checks the token with the secret, the visitor's address and the action", async () => {
-  const env = { TURNSTILE_SITE_KEY: "site", TURNSTILE_SECRET_KEY: "secret" };
-  const seen = [];
-  const verify = async (token, secret, options) => {
-    seen.push({ token, secret, ...options });
-    return token === "good";
-  };
-  assert.equal(await mayCreate(post({ turnstile: "good" }, { "CF-Connecting-IP": "203.0.113.9" }), env, verify), true);
-  assert.equal(await mayCreate(post({ turnstile: "bad" }), env, verify), false);
-  assert.deepEqual(seen[0], { token: "good", secret: "secret", ip: "203.0.113.9", action: TURNSTILE_ACTION });
-  assert.equal(seen[1].ip, "");
-});
-
-test("sameSecret compares whole strings", () => {
-  assert.equal(sameSecret("abc", "abc"), true);
-  assert.equal(sameSecret("abc", "abd"), false);
-  assert.equal(sameSecret("abc", "abcd"), false);
-  assert.equal(sameSecret("", ""), true);
-  assert.equal(sameSecret("ünï", "ünï"), true);
 });
 
 test("MOQ_RELAY_URL takes the whole relay URL or only its token", () => {

@@ -1,0 +1,5 @@
+moqqy-meet-cli
+Copyright (c) 2026 The moqqy authors
+
+examples/test_relay.rs is adapted from moqqy-relay in
+https://github.com/dineshadhi/moqqy (MIT OR Apache-2.0).

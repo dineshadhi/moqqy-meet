@@ -4,6 +4,10 @@
 
 The first version: a video call app to deploy on Cloudflare.
 
+- `moqqy-meet` for the terminal (`cli/`): start and join calls from macOS and Linux terminals, in the same calls as the browser app. It asks for the camera and microphone in the terminal, has a lobby with a preview and mic level, shows everyone's video in the terminal (images where the terminal can show them, coloured blocks elsewhere) with chat, mute, camera and raised hands. Media goes through the moqqy crate in the browser app's format; libvpx and libopus are built from source.
+
+- Anyone can start a call: the Turnstile check and the key to start calls are gone, with their settings (`MEET_CREATE`, `MEET_CREATE_KEY`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`). Those settings, if still set on a Worker, are ignored. This lets the terminal client start calls too.
+
 - The joining page checks the network by opening the call's real relay session, in every browser, and warns only if it fails; joining uses that session for the call. The old check timed a token-less handshake and warned in Safari on networks where calls work. `/api/config` no longer has `relayOrigin`.
 
 - The Deploy to Cloudflare page asks only for the relay token. Every other setting keeps its default and can be set later in the dashboard, where it stays across deploys. With nothing set, anyone who opens the page can start a call.
@@ -25,7 +29,7 @@ The first version: a video call app to deploy on Cloudflare.
   and chat writes. Includes the updated incremental stream reader.
 
 - Start a call, share its link or code, join with a name: camera, microphone, screen sharing, raised hands and chat, with media over MoQ through a relay.
-- Settings from Worker variables and secrets: title, button colour, which features are on, who may start a call (anyone, a key, or a Turnstile check), the most people in a call, and the relay namespace.
+- Settings from Worker variables and secrets: title, button colour, which features are on, the most people in a call, and the relay namespace.
 - Built on moqqy's meet library (`public/moqqy/meet/`), copied from moqqy and checked against it in CI.
 - Deploys from GitHub Actions on every push to main, with settings from repository variables and secrets; this repository serves meet.moqqy.com.
 - Tests: the settings and the Worker under Node, the Worker and Durable Object under `wrangler dev`, and two people in a call in headless Chrome.

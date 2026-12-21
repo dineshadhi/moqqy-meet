@@ -114,9 +114,6 @@
         <label class="field"><span>Your name</span>
           <input id="setup-name" maxlength="60" autocomplete="nickname" placeholder="How others will see you" required>
         </label>
-        <label class="field" id="setup-key-field" hidden><span>Key to start a meeting</span>
-          <input id="setup-key" type="password" autocomplete="off" placeholder="The key this site's owner gave you">
-        </label>
         <label class="field"><span>Camera</span><select id="setup-camera"></select></label>
         <label class="field"><span>Camera resolution</span>
           <select id="setup-resolution">
@@ -131,7 +128,6 @@
         <label class="field"><span>Microphone</span><select id="setup-micsel"></select></label>
         <button id="setup-go" class="button primary big" type="submit">Join now</button>
       </form>
-      <div id="setup-check" class="bot-check"></div>
       <p id="setup-status" class="meet-status" role="status"></p>
       <p id="setup-note" class="setup-note"></p>
     </div>
@@ -259,7 +255,7 @@
           </li>
           <li>
             <h3>Make it yours</h3>
-            <p>Build the screens you want around it, or deploy this app as it is and set its title, colour, features and who may start calls.</p>
+            <p>Build the screens you want around it, or deploy this app as it is and set its title, colour and features.</p>
           </li>
         </ol>
         <div class="library-code">
@@ -326,7 +322,7 @@ room.<span class="f">on</span>(<span class="s">"message"</span>, (m) =&gt; conso
         </li>
         <li>
           <h3>Make it yours</h3>
-          <p>Add your own domain under the Worker's <b>Settings &gt; Domains &amp; Routes</b>, and choose who may start calls: anyone, people with a key, or a Turnstile check. Every push to your copy deploys again.</p>
+          <p>Add your own domain under the Worker's <b>Settings &gt; Domains &amp; Routes</b>. Every push to your copy deploys again.</p>
         </li>
       </ol>
       <div class="deploy-actions">

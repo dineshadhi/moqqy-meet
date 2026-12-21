@@ -12,15 +12,14 @@ name: Deploy
 #                          is deployed.
 #   CLOUDFLARE_ACCOUNT_ID  the Cloudflare account that holds the zone
 #   MOQ_RELAY_URL          optional: the relay URL with its token. Uploaded as
-#   TURNSTILE_SECRET_KEY   Worker secrets with each deploy; unset ones keep
-#   MEET_CREATE_KEY        whatever the Worker already has.
+#                          a Worker secret with each deploy; unset, the Worker
+#                          keeps the one it already has.
 #
 # Repository variables (same page, Variables tab), all optional:
 #   MEET_DOMAIN            the address to serve on; meet.moqqy.com here by default
-#   MEET_TITLE, MEET_ACCENT, MEET_FEATURES, MEET_CREATE, TURNSTILE_SITE_KEY,
+#   MEET_TITLE, MEET_ACCENT, MEET_FEATURES,
 #   MEET_MAX_PARTICIPANTS, MEET_NAMESPACE_PREFIX
-#                          the settings in README.md. MEET_CREATE defaults to
-#                          "turnstile" for these deploys.
+#                          the settings in README.md.
 #
 # Pull requests that touch the app get a dry run, which needs no secrets.
 
@@ -54,8 +53,6 @@ env:
   MEET_TITLE: ${{ vars.MEET_TITLE }}
   MEET_ACCENT: ${{ vars.MEET_ACCENT }}
   MEET_FEATURES: ${{ vars.MEET_FEATURES }}
-  MEET_CREATE: ${{ vars.MEET_CREATE }}
-  TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
   MEET_MAX_PARTICIPANTS: ${{ vars.MEET_MAX_PARTICIPANTS }}
   MEET_NAMESPACE_PREFIX: ${{ vars.MEET_NAMESPACE_PREFIX }}
 
@@ -97,5 +94,3 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           MOQ_RELAY_URL: ${{ secrets.MOQ_RELAY_URL }}
-          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
-          MEET_CREATE_KEY: ${{ secrets.MEET_CREATE_KEY }}

@@ -44,6 +44,4 @@
   //                         https://draft-18.cloudflare.mediaoverquic.com/<token>,
   //                         or the token alone for Cloudflare's relay.
   //                         Without it calls have chat and the people list only.
-  //   MEET_CREATE_KEY       a key people type to start a call, if you want one
-  //   TURNSTILE_SECRET_KEY  the Turnstile secret, for MEET_CREATE "turnstile"
 }

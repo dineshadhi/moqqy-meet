@@ -9,12 +9,6 @@
 /** The parts of the call a deployment can turn off. */
 export const FEATURES = ["chat", "screen", "hand"];
 
-/** Who may start a call. */
-export const CREATE_MODES = ["open", "key", "turnstile"];
-
-/** The Turnstile action a create check must carry, so a token made for another form does not count. */
-export const TURNSTILE_ACTION = "create-meeting";
-
 const DEFAULT_TITLE = "Moqqy Meet";
 const DEFAULT_ACCENT = "#1768ee";
 const DEFAULT_PREFIX = "moqqy/meet";
@@ -58,24 +52,6 @@ function prefix(value) {
 }
 
 /**
- * Who may start a call. MEET_CREATE picks it; unset, it follows the
- * secrets that are there: Turnstile keys mean "turnstile", a create key
- * means "key", and neither means "open", so a fresh deploy works with no
- * setup. A mode that is asked for but whose secret is missing is "closed":
- * nobody can start a call until it is set, rather than quietly opening.
- */
-function createMode(env) {
-  const asked = text(env.MEET_CREATE).toLowerCase();
-  const hasTurnstile = !!(text(env.TURNSTILE_SITE_KEY) && text(env.TURNSTILE_SECRET_KEY));
-  const hasKey = !!text(env.MEET_CREATE_KEY);
-  if (!asked) return hasTurnstile ? "turnstile" : hasKey ? "key" : "open";
-  if (asked === "open") return "open";
-  if (asked === "turnstile") return hasTurnstile ? "turnstile" : "closed";
-  if (asked === "key") return hasKey ? "key" : "closed";
-  return "closed";
-}
-
-/**
  * The relay URL people are handed when they join, from MOQ_RELAY_URL, or
  * null. It takes either the whole URL with its token, like
  * https://draft-18.cloudflare.mediaoverquic.com/<token>, or the token alone,
@@ -105,8 +81,6 @@ export function readConfig(env = {}) {
     title,
     accent: accent(env.MEET_ACCENT),
     features: features(env.MEET_FEATURES),
-    create: createMode(env),
-    turnstileSiteKey: text(env.TURNSTILE_SITE_KEY),
     maxParticipants: count(env.MEET_MAX_PARTICIPANTS, 0),
     namespacePrefix: prefix(env.MEET_NAMESPACE_PREFIX),
     relay: relay !== null,
@@ -119,8 +93,6 @@ export function publicConfig(config) {
     title: config.title,
     accent: config.accent,
     features: config.features,
-    create: config.create,
-    turnstileSiteKey: config.create === "turnstile" ? config.turnstileSiteKey : "",
     maxParticipants: config.maxParticipants,
     media: config.relay,
   };
@@ -130,31 +102,4 @@ export function publicConfig(config) {
 export function roomOptions(env) {
   const config = readConfig(env);
   return { maxParticipants: config.maxParticipants, namespacePrefix: config.namespacePrefix };
-}
-
-/** Compares two strings in time that does not depend on where they differ. */
-export function sameSecret(a, b) {
-  const x = new TextEncoder().encode(String(a));
-  const y = new TextEncoder().encode(String(b));
-  let diff = x.length ^ y.length;
-  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
-  return diff === 0;
-}
-
-/**
- * Whether this request may start a call. The page sends JSON:
- * { "key": "..." } for the key mode, { "turnstile": "<token>" } for Turnstile.
- * `verify` checks a Turnstile token (verifyTurnstile from moqqy's meet server).
- */
-export async function mayCreate(request, env, verify) {
-  const mode = readConfig(env).create;
-  if (mode === "open") return true;
-  if (mode === "closed") return false;
-  const body = await request.json().catch(() => null);
-  if (!body || typeof body !== "object") return false;
-  if (mode === "key") return typeof body.key === "string" && body.key !== "" && sameSecret(body.key, text(env.MEET_CREATE_KEY));
-  return verify(typeof body.turnstile === "string" ? body.turnstile : "", text(env.TURNSTILE_SECRET_KEY), {
-    ip: request.headers.get("CF-Connecting-IP") ?? "",
-    action: TURNSTILE_ACTION,
-  });
 }

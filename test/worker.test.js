@@ -105,24 +105,18 @@ async function join(env, room, name) {
 // --- Tests ---------------------------------------------------------------
 
 test("GET /api/config is the deployment's public settings", async () => {
-  const env = makeEnv({ MEET_TITLE: "Acme Calls", MEET_FEATURES: "chat", MEET_CREATE_KEY: "s3cret", MOQ_RELAY_URL: "https://relay.example/token" });
+  const env = makeEnv({ MEET_TITLE: "Acme Calls", MEET_FEATURES: "chat", MOQ_RELAY_URL: "https://relay.example/token" });
   const r = await call(env, "/api/config");
   assert.equal(r.status, 200);
   assert.equal(r.headers.get("Cache-Control"), "no-store");
   const body = await r.json();
-  assert.deepEqual(body, { title: "Acme Calls", accent: "#1768ee", features: ["chat"], create: "key", turnstileSiteKey: "", maxParticipants: 0, media: true });
-  assert.ok(!JSON.stringify(body).includes("s3cret") && !JSON.stringify(body).includes("token"));
+  assert.deepEqual(body, { title: "Acme Calls", accent: "#1768ee", features: ["chat"], maxParticipants: 0, media: true });
+  assert.ok(!JSON.stringify(body).includes("token"));
   assert.equal((await call(env, "/api/config", { method: "POST" })).status, 405);
 });
 
-test("a deployment with nothing set lets anyone start a call", async () => {
+test("anyone can start a call", async () => {
   const env = makeEnv();
-  assert.equal((await start(env)).status, 201);
-  assert.equal((await (await call(env, "/api/config")).json()).create, "open");
-});
-
-test("an open deployment lets anyone start a call", async () => {
-  const env = makeEnv({ MEET_CREATE: "open" });
   const r = await start(env);
   assert.equal(r.status, 201);
   const { room } = await r.json();
@@ -130,20 +124,14 @@ test("an open deployment lets anyone start a call", async () => {
   assert.deepEqual(await (await call(env, `/api/meet/${room}`)).json(), { exists: true, count: 0, people: [] });
 });
 
-test("a key deployment starts a call only with the key", async () => {
-  const env = makeEnv({ MEET_CREATE: "key", MEET_CREATE_KEY: "open sesame" });
-  assert.equal((await start(env)).status, 403);
-  assert.equal((await start(env, { key: "wrong" })).status, 403);
-  assert.equal((await start(env, { key: "open sesame" })).status, 201);
-});
-
-test("a deployment set to a mode without its secret starts no calls", async () => {
-  const env = makeEnv({ MEET_CREATE: "turnstile" });
-  assert.equal((await start(env, { turnstile: "anything" })).status, 403);
+test("settings left from before, a key or a Turnstile check, no longer stop anyone", async () => {
+  for (const vars of [{ MEET_CREATE: "key", MEET_CREATE_KEY: "open sesame" }, { MEET_CREATE: "turnstile" }, { MEET_CREATE: "closed" }]) {
+    assert.equal((await start(makeEnv(vars))).status, 201, JSON.stringify(vars));
+  }
 });
 
 test("the size limit and the namespace come from the Worker's variables", async () => {
-  const env = makeEnv({ MEET_CREATE: "open", MEET_MAX_PARTICIPANTS: "2", MEET_NAMESPACE_PREFIX: "acme/calls" });
+  const env = makeEnv({ MEET_MAX_PARTICIPANTS: "2", MEET_NAMESPACE_PREFIX: "acme/calls" });
   const { room } = await (await start(env)).json();
   const ada = await join(env, room, "Ada");
   assert.equal(ada.last("welcome").namespace, `acme/calls/${room}`);
@@ -154,20 +142,20 @@ test("the size limit and the namespace come from the Worker's variables", async 
 });
 
 test("joining hands out the relay URL from the secret", async () => {
-  const env = makeEnv({ MEET_CREATE: "open", MOQ_RELAY_URL: "https://relay.example/t" });
+  const env = makeEnv({ MOQ_RELAY_URL: "https://relay.example/t" });
   const { room } = await (await start(env)).json();
   const ada = await join(env, room, "Ada");
   assert.equal(ada.last("welcome").relay, "https://relay.example/t");
 });
 
 test("a meeting's info gives the relay URL, so the joining page can open it first", async () => {
-  const env = makeEnv({ MEET_CREATE: "open", MOQ_RELAY_URL: "https://relay.example/t" });
+  const env = makeEnv({ MOQ_RELAY_URL: "https://relay.example/t" });
   const { room } = await (await start(env)).json();
   assert.equal((await (await call(env, `/api/meet/${room}`)).json()).relay, "https://relay.example/t");
 });
 
 test("a relay token alone is handed out as a URL on Cloudflare's relay", async () => {
-  const env = makeEnv({ MEET_CREATE: "open", MOQ_RELAY_URL: "tok3n" });
+  const env = makeEnv({ MOQ_RELAY_URL: "tok3n" });
   const { room } = await (await start(env)).json();
   const ada = await join(env, room, "Ada");
   assert.equal(ada.last("welcome").relay, "https://draft-18.cloudflare.mediaoverquic.com/tok3n");
