@@ -210,7 +210,7 @@ try {
         const bobLine = sa.stats.lines[sb.self.id] ?? "";
         const adaLine = sb.stats.lines[sa.self.id] ?? "";
         log(`stats: Ada sees Bob "${bobLine}", self "${sa.stats.lines.self}", top "${sa.stats.relayLine}"; Bob sees Ada "${adaLine}"`);
-        return /fps/.test(bobLine) && /kbps|Mbps/.test(bobLine) && /fps/.test(adaLine) && /^You send/.test(sa.stats.lines.self ?? "") && !!sa.stats.relayLine;
+        return /fps/.test(bobLine) && /kbps|Mbps/.test(bobLine) && /fps/.test(adaLine) && /^You send/.test(sa.stats.lines.self ?? "") && / ms/.test(sa.stats.relayLine ?? "");
       },
       30_000,
     );

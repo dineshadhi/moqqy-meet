@@ -19,7 +19,7 @@
 //
 // Copyright the moqqy authors. Licensed under MIT OR Apache-2.0.
 
-import { Room, findRelayLocation, isMediaSupported, openCamera, openMicrophone, openRelaySession, openScreen, parseCode, CAMERA_CONSTRAINTS } from "./moqqy/meet/index.js";
+import { Room, findRelayLocation, isMediaSupported, timeRelay, openCamera, openMicrophone, openRelaySession, openScreen, parseCode, CAMERA_CONSTRAINTS } from "./moqqy/meet/index.js";
 import { DELAY_NOTE, connectionLine, personRows, receiveLine, selfRows, sendLine, sendRows } from "./stats-view.js";
 import { fitTiles } from "./layout.js";
 
@@ -1259,7 +1259,7 @@ document.addEventListener("keydown", (e) => {
 // Stats: a line on each tile, the full numbers on hover
 // ---------------------------------------------------------------------
 
-const stats = { on: false, timer: 0, busy: false, where: null, whereFor: null };
+const stats = { on: false, timer: 0, busy: false, where: null, whereFor: null, httpRtt: null, timedAt: 0, timing: false };
 
 /** The stats line and its panel, inside a tile; hidden until Stats is on. */
 function makeStatsBox() {
@@ -1312,6 +1312,22 @@ async function refreshStats() {
     }
     const s = await room.getStats();
     if (!stats.on) return;
+    // Chrome's WebTransport reports no round trip for the call: time one
+    // over HTTP to the relay's host instead, every 5 seconds.
+    if (s.connection.rttMs === null && room.relay) {
+      if (!stats.timing && performance.now() - stats.timedAt > 5000) {
+        stats.timing = true;
+        stats.timedAt = performance.now();
+        timeRelay(room.relay).then((rtt) => {
+          stats.timing = false;
+          if (rtt !== null) stats.httpRtt = rtt;
+        });
+      }
+      if (stats.httpRtt !== null) {
+        s.connection.rttMs = stats.httpRtt;
+        s.connection.rttSource = "http";
+      }
+    }
     const top = $("call-relay");
     top.textContent = connectionLine(s, stats.where);
     top.hidden = !top.textContent;

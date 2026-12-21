@@ -53,7 +53,8 @@ export function locationNote(where) {
 export function connectionLine(stats, where) {
   const c = stats?.connection;
   if (!c) return "";
-  return line(locationText(where) ?? c.relayHost, ms(c.rttMs), known(c.recentLossRate) && c.recentLossRate > 0 ? `${percent(c.recentLossRate)} lost` : null);
+  const rtt = c.rttSource === "http" && known(c.rttMs) ? `≈${ms(c.rttMs)}` : ms(c.rttMs);
+  return line(locationText(where) ?? c.relayHost, rtt, known(c.recentLossRate) && c.recentLossRate > 0 ? `${percent(c.recentLossRate)} lost` : null);
 }
 
 /** The line on your own tile: what you send (the camera, or the screen). */
@@ -87,7 +88,8 @@ export function connectionRows(stats, where) {
     ["Software", c.relaySoftware],
     ["Protocol", line(c.draft ? `MoQ ${c.draft}` : null, c.transport)],
     ["State", c.state],
-    ["Round trip", line(ms(c.rttMs), known(c.minRttMs) ? `lowest ${ms(c.minRttMs)}` : null)],
+    ["Round trip", c.rttSource === "http" ? (known(c.rttMs) ? `≈${ms(c.rttMs)}, timed over HTTP to the relay's host` : null) : line(ms(c.rttMs), known(c.minRttMs) ? `lowest ${ms(c.minRttMs)}` : null)],
+    ["", c.state === "connected" && !known(c.packetsSent) ? "This browser doesn't report the call connection's own round trip, loss or bandwidth." : null],
     ["Lost packets", known(c.packetsLost) ? line(`${c.packetsLost} of ${c.packetsSent}`, percent(c.lossRate), known(c.recentLossRate) ? `${percent(c.recentLossRate)} now` : null) : null],
     ["Send bandwidth", bitrate(c.sendRate) && `${bitrate(c.sendRate)} estimated`],
     ["Connected for", duration(c.connectedForMs)],

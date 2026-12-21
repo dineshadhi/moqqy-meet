@@ -291,6 +291,12 @@ the page, it asks the page's own host instead and says so with
 "MAA, Chennai", source: "relay" }`, or `null`. `coloName(code)` gives the
 same name for a code.
 
+Chrome's WebTransport has no `getStats()` yet, so in Chrome the connection's
+`rttMs`, loss and `sendRate` are `null`. `timeRelay(room.relay)` times a
+round trip to the relay's host over HTTP instead (two requests for
+`/cdn-cgi/trace`, timing the second): close to the call's round trip, but on
+a connection of its own.
+
 ## Errors and end reasons
 
 `join()` rejects, and `disconnected` fires, with one of these reasons:

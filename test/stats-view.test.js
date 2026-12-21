@@ -33,6 +33,12 @@ test("each tile gets one short line", () => {
   assert.equal(connectionLine(STATS, WHERE), "MAA, Chennai · 38 ms");
   assert.equal(connectionLine(STATS, null), "relay.example · 38 ms", "the host while the place is not known");
   assert.equal(connectionLine({ connection: { ...STATS.connection, recentLossRate: 0.03 } }, WHERE), "MAA, Chennai · 38 ms · 3.0% lost");
+  const chrome = { connection: { state: "connected", relayHost: "relay.example", rttMs: 41, rttSource: "http", packetsSent: null, packetsLost: null } };
+  assert.equal(connectionLine(chrome, WHERE), "MAA, Chennai · ≈41 ms");
+  const rows = connectionRows(chrome, WHERE);
+  assert.equal(rows.find((r) => r[0] === "Round trip")[1], "≈41 ms, timed over HTTP to the relay's host");
+  assert.ok(rows.some((r) => r[0] === "" && /doesn't report/.test(r[1])));
+  assert.ok(!connectionRows(STATS, WHERE).some((r) => /doesn't report/.test(r[1] ?? "")));
   assert.equal(sendLine(STATS), "960×540 · 30 fps · 870 kbps");
   assert.equal(sendLine({ ...STATS, send: { audio: STATS.send.audio } }), "sound only · 64 kbps");
   assert.equal(sendLine({ connection: STATS.connection, send: {} }), "nothing");

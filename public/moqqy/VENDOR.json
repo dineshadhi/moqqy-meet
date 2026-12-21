@@ -1,6 +1,6 @@
 {
   "repository": "dineshadhi/moqqy",
-  "commit": "a951a17d4986cbaee4431fd0e87aa37e8885ae28",
+  "commit": "1b8a3e740b67b550cda985033de18a70582e4132",
   "path": "web/src",
   "files": {
     "audio.js": "9c1dd5b2f8f7595c979227a9aed410668cb0db7bbc66b04bd073f5909d006dfb",
@@ -12,8 +12,8 @@
     "meet/codes.js": "4734e79578930874bbf30948cd96cdb118b68fcd02bd60044bd67dec72d664f0",
     "meet/devices.js": "9df261edafe5eb98f8ad0ec7d6c9bb586c4f9556fb8be844e7aabfacff42f6de",
     "meet/emitter.js": "8c97d95cbe4cf2c56a20b0d5346c1df0a6324c18f72f17b948a25882331e5acb",
-    "meet/index.d.ts": "e522263a4d221a93b778400c7747e4c48b80f1d1cf865dbe24b326db071ad67c",
-    "meet/index.js": "9e955911ebbae286713607baba543156a0c527f9b6c72b273c88c1abcd2dd59b",
+    "meet/index.d.ts": "d989a7c1ffd8f5f259f49c6418282d96e3b8997254b6d97ecb5a2d995510b251",
+    "meet/index.js": "abfce78b213a936ac2afce26d3b29704d0301e09ae0157ec745fa25334f17cef",
     "meet/media.js": "3bf52451ee7336b014d5e4f3edd06338a8a94185c1421f10c1213b14d8045215",
     "meet/participant.js": "acd45cf8329853de2872159b9782bb43e9ea211841b5a3155e4e532778a31910",
     "meet/protocol.js": "46f9d0c9257a96466c8fd1a62ac0a255da1fb083944e0199f22bd70135da392f",
@@ -25,7 +25,7 @@
     "meet/server/index.js": "5c0dd3b7178cfdec144a322ce3895fb42c9c54182f450452f2cd053796810366",
     "meet/server/memory.js": "147807ffd6734dd74fc310dce6c097210d657ceb10429d10bfb54f83773a2c09",
     "meet/signaling.js": "f02842b5c6740138b40fb7db96d68d06f3b0ab8c6a178e4b6d46e63b70443340",
-    "meet/stats.js": "19817890776a8b51d92b26b330c7a5ad9047b4e65d0d0f6cd5b8e00970105ace",
+    "meet/stats.js": "f8781b9976b3af4df5db5c8649ce0872a8a67e3a350d1ba7b411ae25ea0d9222",
     "meet/tracks.js": "39645182b6113ed708ff9902f06dcdd09d42347dcc41654fed40dca672d5d1a6",
     "session.d.ts": "088a7575fae83e8f20c86d487a27f184e5edea7ee534bca19154b8327fee483b",
     "session.js": "413b5515d65e9a4ceea529e8b72ed17cd2d0652e8293bf389a9a27b30f3b1f81",
