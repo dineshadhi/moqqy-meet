@@ -72,15 +72,10 @@ picks one; `p` switches during a call.
 | --- | --- |
 | `--name NAME` | your name (default: your user name) |
 | `--server URL` | the meet server (default `https://meet.moqqy.com`, or `MOQQY_MEET_SERVER`) |
-| `--key KEY` | for servers that need a key to start a call (`MOQQY_MEET_KEY`) |
 | `--camera ID`, `--mic ID`, `--speaker ID` | a device from `moqqy-meet devices`, or `off` |
 | `--camera-off`, `--muted` | join with the camera off, or muted |
 | `--test-devices` | a test picture, a test tone and no sound out, instead of real devices |
 | `--no-ui --seconds N` | no screen: print what happens as JSON lines, and leave after N seconds |
-
-A server set up to start calls only after a Turnstile check (a browser
-puzzle) cannot be asked from a terminal: start the call in a browser and
-join it here.
 
 ## How it works
 

@@ -56,9 +56,6 @@ struct CallArgs {
     /// The meet server.
     #[arg(long, env = "MOQQY_MEET_SERVER", default_value = server::DEFAULT_SERVER)]
     server: String,
-    /// The key a server asks for before starting a call.
-    #[arg(long, env = "MOQQY_MEET_KEY", hide_env_values = true)]
-    key: Option<String>,
     /// Camera to use (an id from `moqqy-meet devices`, "test" or "off").
     #[arg(long)]
     camera: Option<String>,
@@ -144,7 +141,7 @@ fn fail(message: impl std::fmt::Display) -> ExitCode {
 }
 
 async fn new_call(args: CallArgs) -> ExitCode {
-    let room = match server::create(&args.server, args.key.as_deref()).await {
+    let room = match server::create(&args.server).await {
         Ok(room) => room,
         Err(e) => return fail(e),
     };

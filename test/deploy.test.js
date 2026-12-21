@@ -2,11 +2,11 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planDeploy, DEFAULT_CREATE } from "../scripts/deploy.mjs";
+import { planDeploy } from "../scripts/deploy.mjs";
 
-test("a deploy with no settings serves workers.dev and needs Turnstile to start a call", () => {
+test("a deploy with no settings serves workers.dev and sets nothing", () => {
   const plan = planDeploy({});
-  assert.deepEqual(plan.args, ["deploy", "--var", `MEET_CREATE:${DEFAULT_CREATE}`]);
+  assert.deepEqual(plan.args, ["deploy"]);
   assert.equal(plan.domain, "");
   assert.deepEqual(plan.secrets, {});
 });
@@ -17,9 +17,8 @@ test("the domain and every set setting reach wrangler", () => {
     MEET_TITLE: "Acme: Calls",
     MEET_ACCENT: "#123456",
     MEET_FEATURES: "chat,hand",
-    MEET_CREATE: "key",
     MEET_MAX_PARTICIPANTS: "8",
-    TURNSTILE_SITE_KEY: "",
+    MEET_NAMESPACE_PREFIX: "",
   });
   assert.deepEqual(plan.args, [
     "deploy",
@@ -32,15 +31,14 @@ test("the domain and every set setting reach wrangler", () => {
     "--var",
     "MEET_FEATURES:chat,hand",
     "--var",
-    "MEET_CREATE:key",
-    "--var",
     "MEET_MAX_PARTICIPANTS:8",
   ]);
 });
 
 test("set secrets are uploaded, unset ones are left alone", () => {
-  const plan = planDeploy({ MOQ_RELAY_URL: "https://relay.example/t", TURNSTILE_SECRET_KEY: " s " , MEET_CREATE_KEY: "" });
-  assert.deepEqual(plan.secrets, { MOQ_RELAY_URL: "https://relay.example/t", TURNSTILE_SECRET_KEY: "s" });
+  assert.deepEqual(planDeploy({ MOQ_RELAY_URL: " https://relay.example/t " }).secrets, { MOQ_RELAY_URL: "https://relay.example/t" });
+  assert.deepEqual(planDeploy({ MOQ_RELAY_URL: "" }).secrets, {});
+  const plan = planDeploy({ MOQ_RELAY_URL: "https://relay.example/t" });
   assert.ok(!plan.args.some((a) => a.includes("relay.example")), "secrets never go on the command line");
 });
 

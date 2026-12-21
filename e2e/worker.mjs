@@ -1,7 +1,7 @@
 // moqqy-meet's Worker and Durable Object, from Node: the Worker under
-// `wrangler dev` with a deployment's settings (a key to start calls, at
-// most three people, its own title and namespace), and moqqy's meet Room
-// clients joining it over real WebSockets. Node has no WebTransport, so
+// `wrangler dev` with a deployment's settings (at most three people, its
+// own title and namespace), and moqqy's meet Room clients joining it
+// over real WebSockets. Node has no WebTransport, so
 // this covers everything but media (settings, starting a call, people,
 // chat, signals, leaving, refusals); e2e/app.mjs covers media in Chrome.
 //
@@ -26,8 +26,7 @@ const once = (emitter, event, test = () => true) =>
 
 const worker = await startWorker({
   relayUrl: "",
-  vars: { MEET_TITLE: "Acme Calls", MEET_CREATE: "key", MEET_MAX_PARTICIPANTS: "3", MEET_NAMESPACE_PREFIX: "acme/calls", MEET_FEATURES: "chat,hand" },
-  secrets: { MEET_CREATE_KEY: "open sesame" },
+  vars: { MEET_TITLE: "Acme Calls", MEET_MAX_PARTICIPANTS: "3", MEET_NAMESPACE_PREFIX: "acme/calls", MEET_FEATURES: "chat,hand" },
 });
 let failed = false;
 try {
@@ -35,13 +34,10 @@ try {
 
   // The page's settings: no secrets in them.
   const config = await (await fetch(`${base}/api/config`)).json();
-  assert.deepEqual(config, { title: "Acme Calls", accent: "#1768ee", features: ["chat", "hand"], create: "key", turnstileSiteKey: "", maxParticipants: 3, media: false });
+  assert.deepEqual(config, { title: "Acme Calls", accent: "#1768ee", features: ["chat", "hand"], maxParticipants: 3, media: false });
 
-  // Starting a call takes the key.
-  const post = (body) => fetch(`${base}/api/meet`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  assert.equal((await post({})).status, 403);
-  assert.equal((await post({ key: "open sesam" })).status, 403);
-  const made = await post({ key: "open sesame" });
+  // Anyone can start a call.
+  const made = await fetch(`${base}/api/meet`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
   assert.equal(made.status, 201);
   const { room: id } = await made.json();
   assert.match(id, /^[a-hjkmnp-z]{3}-[a-hjkmnp-z]{3}-[a-hjkmnp-z]{3}$/);
@@ -121,7 +117,7 @@ try {
   assert.match(await (await fetch(`${base}/r/abc-def-ghj`)).text(), /<title>/, "old call links serve the page");
   assert.equal((await fetch(`${base}/moqqy/meet/server/core.js`)).headers.get("content-type")?.includes("javascript"), false, "server code is not served");
 
-  console.log("ok: settings, starting a call with a key, the size limit, people, chat, signals and leaving work against the Durable Object");
+  console.log("ok: settings, starting a call, the size limit, people, chat, signals and leaving work against the Durable Object");
 } catch (e) {
   failed = true;
   console.error(e);

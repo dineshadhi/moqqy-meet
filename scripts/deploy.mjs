@@ -11,18 +11,13 @@
 //   MEET_DOMAIN     the address to serve on, like meet.example.com. Cloudflare
 //                   makes its DNS record and certificate, as long as the zone
 //                   is in the same account. Unset: the workers.dev address.
-//   MEET_TITLE, MEET_ACCENT, MEET_FEATURES, MEET_CREATE, TURNSTILE_SITE_KEY,
+//   MEET_TITLE, MEET_ACCENT, MEET_FEATURES,
 //   MEET_MAX_PARTICIPANTS, MEET_NAMESPACE_PREFIX
 //                   the settings in README.md. Each one that is set is set
-//                   on the Worker with this deploy. MEET_CREATE defaults to
-//                   "open" here, so anyone can start a call, from the page
-//                   or from the terminal client (cli/), which can't pass a
-//                   Turnstile check; set it to "key" or "turnstile" to limit
-//                   that.
-//   MOQ_RELAY_URL, MEET_CREATE_KEY, TURNSTILE_SECRET_KEY
-//                   the secrets in README.md. Each one that is set is uploaded
-//                   as a Worker secret with this deploy. Unset ones keep the
-//                   value the Worker already has.
+//                   on the Worker with this deploy.
+//   MOQ_RELAY_URL   the secret in README.md. When set, it is uploaded as a
+//                   Worker secret with this deploy; unset, the Worker keeps
+//                   the one it already has.
 //
 // Copyright the moqqy authors. Licensed under MIT OR Apache-2.0.
 
@@ -37,17 +32,12 @@ export const SETTINGS = [
   "MEET_TITLE",
   "MEET_ACCENT",
   "MEET_FEATURES",
-  "MEET_CREATE",
-  "TURNSTILE_SITE_KEY",
   "MEET_MAX_PARTICIPANTS",
   "MEET_NAMESPACE_PREFIX",
 ];
 
 /** Settings uploaded as Worker secrets. */
-export const SECRETS = ["MOQ_RELAY_URL", "MEET_CREATE_KEY", "TURNSTILE_SECRET_KEY"];
-
-/** Who may start a call when MEET_CREATE is not set. */
-export const DEFAULT_CREATE = "open";
+export const SECRETS = ["MOQ_RELAY_URL"];
 
 const HOSTNAME = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
@@ -71,7 +61,6 @@ export function planDeploy(env = {}, { dryRun = false } = {}) {
     const value = text(env[name]);
     if (value) vars[name] = value;
   }
-  if (!vars.MEET_CREATE) vars.MEET_CREATE = DEFAULT_CREATE;
   for (const [name, value] of Object.entries(vars)) {
     if (/[\r\n]/.test(value)) throw new Error(`${name} must be on one line`);
     args.push("--var", `${name}:${value}`);
@@ -105,7 +94,7 @@ async function checkLive(domain, { tries = 20, wait = 15_000 } = {}) {
       if (res.ok) {
         const config = await res.json();
         console.log(
-          `https://${domain} is serving this build: "${config.title}", starting a call: ${config.create}, ` +
+          `https://${domain} is serving this build: "${config.title}", ` +
             `media relay: ${config.media ? "set" : "not set"}.`,
         );
         return true;

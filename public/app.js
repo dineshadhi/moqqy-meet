@@ -137,7 +137,7 @@ function ending(title, text, { rejoin = false, disconnected = false } = {}) {
 // The deployment's settings (GET /api/config)
 // ---------------------------------------------------------------------
 
-let config = { title: "Moqqy Meet", accent: DEFAULT_ACCENT, features: ["chat", "screen", "hand"], create: "open", turnstileSiteKey: "", maxParticipants: 0, media: false };
+let config = { title: "Moqqy Meet", accent: DEFAULT_ACCENT, features: ["chat", "screen", "hand"], maxParticipants: 0, media: false };
 const has = (feature) => config.features.includes(feature);
 
 async function loadConfig() {
@@ -160,66 +160,14 @@ async function loadConfig() {
 }
 
 // ---------------------------------------------------------------------
-// Starting a meeting: open, with a key, or after a Turnstile check
+// Starting a meeting: anyone who opens the page can
 // ---------------------------------------------------------------------
-
-const TURNSTILE_SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-let turnstile = null; // { widget, pending }
-let turnstileLoad = null;
-
-/** The check stays out of sight unless Turnstile needs the person to do something. */
-function loadTurnstile() {
-  turnstileLoad ??= new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = TURNSTILE_SCRIPT;
-    script.async = true;
-    script.onload = () => {
-      const settle = (fn, value) => {
-        const p = turnstile?.pending;
-        if (!p) return;
-        turnstile.pending = null;
-        p[fn](value);
-      };
-      const widget = window.turnstile.render("#setup-check", {
-        sitekey: config.turnstileSiteKey,
-        action: "create-meeting",
-        execution: "execute",
-        appearance: "interaction-only",
-        callback: (token) => settle("resolve", token),
-        "error-callback": () => settle("reject", new Error("The bot check failed. Reload the page and try again.")),
-        "timeout-callback": () => settle("reject", new Error("The bot check timed out. Try again.")),
-      });
-      turnstile = { widget, pending: null };
-      resolve();
-    };
-    script.onerror = () => {
-      turnstileLoad = null;
-      reject(new Error("The bot check could not load. Check your connection and try again."));
-    };
-    document.head.append(script);
-  });
-  return turnstileLoad;
-}
-
-async function botCheck() {
-  await loadTurnstile();
-  window.turnstile.reset(turnstile.widget);
-  const token = new Promise((resolve, reject) => (turnstile.pending = { resolve, reject }));
-  window.turnstile.execute(turnstile.widget);
-  return token;
-}
 
 /** Makes a meeting (POST /api/meet) and returns its code. */
 async function createMeeting() {
-  let body = {};
-  if (config.create === "key") body = { key: $("setup-key").value };
-  if (config.create === "turnstile") {
-    setStatus($("setup-status"), "Checking you're not a bot…");
-    body = { turnstile: await botCheck() };
-  }
-  const r = await fetch("/api/meet", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch("/api/meet", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
   const answer = await r.json().catch(() => ({}));
-  if (r.status === 403) throw new Error(config.create === "key" ? "That key is not right." : "The bot check did not pass. Try again.");
+  if (r.status === 403) throw new Error("This site does not let you start a meeting.");
   if (!r.ok || !answer.room) throw new Error(answer.error || `The meeting could not be created (${r.status}).`);
   return answer.room;
 }
@@ -531,9 +479,6 @@ async function enterSetup() {
   $("setup-name").value = store.get("name") || guestName;
   $("setup-resolution").value = resolution;
   syncResolutionNote();
-  $("setup-key-field").hidden = !(creating && config.create === "key");
-  $("setup-key").required = creating && config.create === "key";
-  if (creating && config.create === "turnstile") loadTurnstile().catch(() => {});
   syncSetup();
   if (!creating) refreshWho();
   await openDevices();
@@ -1642,10 +1587,6 @@ async function init() {
   const match = location.pathname.match(/^\/(?:join|r)\/([^/]+)\/?$/);
   if (!match) {
     show("home");
-    if (config.create === "closed") {
-      $("home-new").disabled = true;
-      setStatus($("home-status"), "Starting meetings is turned off here. You can still join one with its code.");
-    }
     return;
   }
   code = parseCode(match[1]);

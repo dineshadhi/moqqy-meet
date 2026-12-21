@@ -38,7 +38,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   if (url.pathname === "/api/config") {
-    return json(res, 200, { title: "Test meet", accent: "", features: [], create: "open", turnstileSiteKey: "", maxParticipants: 0, media: !!relay });
+    return json(res, 200, { title: "Test meet", accent: "", features: [], maxParticipants: 0, media: !!relay });
   }
   if (url.pathname === "/api/meet" && req.method === "POST") {
     const room = await rooms.create();

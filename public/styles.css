@@ -462,7 +462,6 @@ details.more summary::before {
 details.more[open] summary::before { transform: rotate(90deg); }
 details.more summary:hover { color: var(--text); }
 details.more .fields { margin-top: 1rem; }
-.bot-check:not(:empty) { margin-top: 1rem; }
 
 .switch { position: relative; display: inline-flex; align-items: center; gap: 0.6rem; width: fit-content; font-size: 0.9rem; font-weight: 500; color: var(--text-2); cursor: pointer; }
 .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }

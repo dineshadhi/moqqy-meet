@@ -67,7 +67,7 @@ try {
   let trustRelay = null;
   if (RELAY_URL) {
     const { startWorker } = await import("./wrangler.mjs");
-    const worker = await startWorker({ vars: { MEET_CREATE: "open" } });
+    const worker = await startWorker();
     children.push({ kill: () => worker.stop() });
     base = worker.base;
     log(`Worker at ${base}, with the relay from MOQ_RELAY_URL`);
