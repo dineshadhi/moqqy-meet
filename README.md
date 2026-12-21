@@ -184,9 +184,10 @@ repository. Pull requests get a dry run. To use it in your own copy:
 4. Set any setting below as a repository variable of the same name. Each
    deploy sets the ones that are set.
 
-Deploys from the workflow need a Turnstile check to start a call unless the
-`MEET_CREATE` variable says otherwise, so a deploy never opens your relay to
-anyone by accident. A setting you set in GitHub wins over the dashboard on
+Deploys from the workflow let anyone start a call, from the page or from the
+terminal client, unless the `MEET_CREATE` variable says otherwise. The
+terminal can't pass a Turnstile check, so with `turnstile` it can only join
+calls started in a browser. A setting you set in GitHub wins over the dashboard on
 every deploy. Run the same deploy yourself with
 `node scripts/deploy.mjs` (`--dry-run` to bundle only).
 

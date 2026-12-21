@@ -20,7 +20,7 @@ name: Deploy
 #   MEET_TITLE, MEET_ACCENT, MEET_FEATURES, MEET_CREATE, TURNSTILE_SITE_KEY,
 #   MEET_MAX_PARTICIPANTS, MEET_NAMESPACE_PREFIX
 #                          the settings in README.md. MEET_CREATE defaults to
-#                          "turnstile" for these deploys.
+#                          "open" for these deploys.
 #
 # Pull requests that touch the app get a dry run, which needs no secrets.
 

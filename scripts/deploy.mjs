@@ -15,8 +15,10 @@
 //   MEET_MAX_PARTICIPANTS, MEET_NAMESPACE_PREFIX
 //                   the settings in README.md. Each one that is set is set
 //                   on the Worker with this deploy. MEET_CREATE defaults to
-//                   "turnstile" here, so a deploy never lets anyone start
-//                   calls by accident; set it to "open" to allow that.
+//                   "open" here, so anyone can start a call, from the page
+//                   or from the terminal client (cli/), which can't pass a
+//                   Turnstile check; set it to "key" or "turnstile" to limit
+//                   that.
 //   MOQ_RELAY_URL, MEET_CREATE_KEY, TURNSTILE_SECRET_KEY
 //                   the secrets in README.md. Each one that is set is uploaded
 //                   as a Worker secret with this deploy. Unset ones keep the
@@ -45,7 +47,7 @@ export const SETTINGS = [
 export const SECRETS = ["MOQ_RELAY_URL", "MEET_CREATE_KEY", "TURNSTILE_SECRET_KEY"];
 
 /** Who may start a call when MEET_CREATE is not set. */
-export const DEFAULT_CREATE = "turnstile";
+export const DEFAULT_CREATE = "open";
 
 const HOSTNAME = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
