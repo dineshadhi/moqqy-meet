@@ -3,7 +3,7 @@
 //! and the end.
 
 use crate::call::{self, Action, CallOptions, View};
-use crate::local::{Choice, Local};
+use crate::local::{Choice, Local, Resolution};
 use crate::protocol;
 use crate::video::{Mode, Video};
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
@@ -304,14 +304,16 @@ fn draw_permissions(f: &mut Frame, statuses: &[(Kind, Access)], waiting: bool) {
 enum Field {
     Name,
     Camera,
+    Resolution,
     Microphone,
     Speaker,
     Join,
 }
 
-const FIELDS: [Field; 5] = [
+const FIELDS: [Field; 6] = [
     Field::Name,
     Field::Camera,
+    Field::Resolution,
     Field::Microphone,
     Field::Speaker,
     Field::Join,
@@ -353,7 +355,9 @@ impl Lobby {
         self.opening = Some(std::thread::spawn(move || {
             let mut l = local.lock().unwrap();
             let mut errors = Vec::new();
-            if l.choice.camera != choice.camera || (choice.camera.is_some() && !l.camera_on()) {
+            let resized = l.choice.resolution != choice.resolution;
+            l.choice.resolution = choice.resolution;
+            if l.choice.camera != choice.camera || resized || (choice.camera.is_some() && !l.camera_on()) {
                 if let Err(e) = l.set_camera(choice.camera.clone()) {
                     errors.push(format!("Camera: {e}"));
                     l.choice.camera = None;
@@ -385,6 +389,11 @@ impl Lobby {
             Field::Camera => {
                 let ids: Vec<Option<String>> = self.cameras.iter().map(|c| Some(c.id.clone())).chain([None]).collect();
                 self.choice.camera = next(&ids, &self.choice.camera, step);
+            }
+            Field::Resolution => {
+                let all = Resolution::ALL;
+                let at = all.iter().position(|r| *r == self.choice.resolution).unwrap_or(1) as i32;
+                self.choice.resolution = all[(at + step).rem_euclid(all.len() as i32) as usize];
             }
             Field::Microphone => {
                 let ids: Vec<Option<String>> = self
@@ -457,7 +466,7 @@ async fn run_lobby(
                 match k.code {
                     KeyCode::Up | KeyCode::BackTab => lobby.field = FIELDS[(at + FIELDS.len() - 1) % FIELDS.len()],
                     KeyCode::Down | KeyCode::Tab => lobby.field = FIELDS[(at + 1) % FIELDS.len()],
-                    KeyCode::Left | KeyCode::Right if matches!(lobby.field, Field::Camera | Field::Microphone | Field::Speaker) => {
+                    KeyCode::Left | KeyCode::Right if matches!(lobby.field, Field::Camera | Field::Resolution | Field::Microphone | Field::Speaker) => {
                         if lobby.opening.is_none() {
                             lobby.cycle(if k.code == KeyCode::Left { -1 } else { 1 });
                             lobby.status = Some(("Starting…".into(), DIM));
@@ -556,7 +565,7 @@ fn draw_lobby(f: &mut Frame, lobby: &Lobby, local: &Arc<Mutex<Local>>, video: &m
         };
         let value = match field {
             Field::Name if on => format!("{value}▏"),
-            Field::Camera | Field::Microphone | Field::Speaker if on => format!("◀ {value} ▶"),
+            Field::Camera | Field::Resolution | Field::Microphone | Field::Speaker if on => format!("◀ {value} ▶"),
             _ => value,
         };
         Line::from(vec![
@@ -568,6 +577,11 @@ fn draw_lobby(f: &mut Frame, lobby: &Lobby, local: &Arc<Mutex<Local>>, video: &m
     lines.push(row(Field::Name, "Name", lobby.name.clone()));
     lines.push(Line::from(""));
     lines.push(row(Field::Camera, "Camera", lobby.device_name(Field::Camera)));
+    let sending = match lobby.choice.resolution {
+        Resolution::P1080 => "1080p, the most data".to_string(),
+        r => r.label().to_string(),
+    };
+    lines.push(row(Field::Resolution, "Sending", sending));
     lines.push(row(
         Field::Microphone,
         "Microphone",

@@ -2,8 +2,10 @@
 //! (Kitty, iTerm2, Sixel) where the terminal has one, else two coloured
 //! half-blocks per character cell.
 
+use fast_image_resize::images::{Image as Plane, ImageRef};
+use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
 use image::{DynamicImage, RgbImage};
-use moqqy_meet_media::image::I420;
+use moqqy_meet_media::image::{Rgb, I420};
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Rect, Size};
 use ratatui::style::Color;
@@ -30,11 +32,16 @@ pub struct Video {
     truecolor: bool,
     /// Per tile: the picture last turned into a protocol, and when.
     cache: HashMap<String, (usize, Rect, Instant, Protocol)>,
+    /// How long the last picture took to scale and encode for the terminal.
+    cost: Duration,
+    resizer: Resizer,
 }
 
-/// Graphics are redrawn at most this often per tile: sending pictures
-/// through the terminal costs far more than half-blocks.
-const PIXEL_INTERVAL: Duration = Duration::from_millis(100);
+/// Graphics are redrawn at most this often per tile (30 a second), and no
+/// more often than twice what the last one cost to make, so a slow
+/// protocol (Sixel, iTerm2's PNGs) never swamps the terminal.
+const PIXEL_INTERVAL: Duration = Duration::from_millis(33);
+const PIXEL_INTERVAL_MAX: Duration = Duration::from_millis(250);
 
 impl Video {
     /// Asks the terminal what it can draw. Call before reading input.
@@ -59,6 +66,8 @@ impl Video {
             picker,
             truecolor,
             cache: HashMap::new(),
+            cost: Duration::ZERO,
+            resizer: Resizer::new(),
         }
     }
 
@@ -97,19 +106,23 @@ impl Video {
         match (self.mode, &self.picker) {
             (Mode::Pixels, Some(picker)) => {
                 let id = Arc::as_ptr(picture) as usize;
+                let every = (self.cost * 2).clamp(PIXEL_INTERVAL, PIXEL_INTERVAL_MAX);
                 let stale = match self.cache.get(key) {
-                    Some((old, rect, at, _)) => *rect != area || (*old != id && at.elapsed() >= PIXEL_INTERVAL),
+                    Some((old, rect, at, _)) => *rect != area || (*old != id && at.elapsed() >= every),
                     None => true,
                 };
                 if stale {
+                    let started = Instant::now();
                     let font = picker.font_size();
+                    // The tile's exact size in the terminal's pixels, so the
+                    // terminal shows the picture without scaling it again.
                     let (pw, ph) = fit(
                         picture.width,
                         picture.height,
                         u32::from(area.width) * u32::from(font.width.max(1)),
                         u32::from(area.height) * u32::from(font.height.max(1)),
                     );
-                    let rgb = picture.to_rgb(pw.min(960), ph.min(720));
+                    let rgb = scaled_rgb(&mut self.resizer, picture, pw, ph);
                     if let Some(img) = RgbImage::from_raw(rgb.width, rgb.height, rgb.data) {
                         if let Ok(p) = picker.new_protocol(
                             DynamicImage::ImageRgb8(img),
@@ -119,6 +132,7 @@ impl Video {
                             self.cache.insert(key.to_string(), (id, area, Instant::now(), p));
                         }
                     }
+                    self.cost = started.elapsed();
                 }
                 if let Some((_, _, _, p)) = self.cache.get(key) {
                     let size = p.size();
@@ -126,9 +140,101 @@ impl Video {
                     frame.render_widget(Image::new(p), inner);
                 }
             }
-            _ => draw_blocks(frame.buffer_mut(), area, picture, self.truecolor),
+            _ => draw_blocks(&mut self.resizer, frame.buffer_mut(), area, picture, self.truecolor),
         }
     }
+}
+
+/// The picture in RGB at width x height, filtered rather than picking the
+/// nearest pixel, which leaves jagged edges and shimmer: brightness with a
+/// sharp Catmull-Rom filter, colour with a smooth one, both up to full
+/// size so colours stay clean at edges.
+pub fn scaled_rgb(resizer: &mut Resizer, picture: &I420, width: u32, height: u32) -> Rgb {
+    let (w, h) = (width.max(1), height.max(1));
+    let (sw, sh) = (picture.width, picture.height);
+    // Brightness carries the detail: a sharp filter. Colour is half size
+    // and soft by nature: a cheap smooth one.
+    let sharp = ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::CatmullRom));
+    let smooth = ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Bilinear));
+    let mut plane = |data: &[u8], pw: u32, ph: u32, tw: u32, th: u32, options: &ResizeOptions| -> Option<Vec<u8>> {
+        if pw == tw && ph == th {
+            return Some(data.to_vec());
+        }
+        let src = ImageRef::new(pw, ph, data, PixelType::U8).ok()?;
+        let mut dst = Plane::new(tw, th, PixelType::U8);
+        resizer.resize(&src, &mut dst, options).ok()?;
+        Some(dst.into_vec())
+    };
+    // Colour stays at half size, as the video carries it.
+    let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
+    let planes = (|| {
+        Some((
+            plane(&picture.y, sw, sh, w, h, &sharp)?,
+            plane(&picture.u, sw / 2, sh / 2, cw, ch, &smooth)?,
+            plane(&picture.v, sw / 2, sh / 2, cw, ch, &smooth)?,
+        ))
+    })();
+    let Some((y, u, v)) = planes else {
+        return picture.to_rgb(w, h);
+    };
+    let tables = tables();
+    let mut data = vec![0u8; (w * h * 3) as usize];
+    for (row, (out, luma)) in data
+        .chunks_exact_mut(w as usize * 3)
+        .zip(y.chunks_exact(w as usize))
+        .enumerate()
+    {
+        let c = (row / 2) * cw as usize;
+        let (u, v) = (&u[c..c + cw as usize], &v[c..c + cw as usize]);
+        for (x, (px, &l)) in out.chunks_exact_mut(3).zip(luma).enumerate() {
+            let (cu, cv) = (usize::from(u[x / 2]), usize::from(v[x / 2]));
+            let l = tables.y[usize::from(l)];
+            px[0] = clamp8(l + tables.rv[cv]);
+            px[1] = clamp8(l + tables.gu[cu] + tables.gv[cv]);
+            px[2] = clamp8(l + tables.bu[cu]);
+        }
+    }
+    Rgb {
+        width: w,
+        height: h,
+        data,
+    }
+}
+
+/// BT.601 studio-range YUV to RGB in lookup tables (the same sums as
+/// moqqy_meet_media's yuv_to_rgb, scaled by 256), built once.
+struct Tables {
+    y: [i32; 256],
+    rv: [i32; 256],
+    gu: [i32; 256],
+    gv: [i32; 256],
+    bu: [i32; 256],
+}
+
+fn tables() -> &'static Tables {
+    static TABLES: std::sync::OnceLock<Tables> = std::sync::OnceLock::new();
+    TABLES.get_or_init(|| {
+        let mut t = Tables {
+            y: [0; 256],
+            rv: [0; 256],
+            gu: [0; 256],
+            gv: [0; 256],
+            bu: [0; 256],
+        };
+        for i in 0..256 {
+            let (c, d) = (i as i32 - 16, i as i32 - 128);
+            t.y[i] = 298 * c + 128;
+            t.rv[i] = 409 * d;
+            t.gu[i] = -100 * d;
+            t.gv[i] = -208 * d;
+            t.bu[i] = 516 * d;
+        }
+        t
+    })
+}
+
+fn clamp8(v: i32) -> u8 {
+    (v >> 8).clamp(0, 255) as u8
 }
 
 /// The largest w x h with the picture's shape inside max_w x max_h.
@@ -175,7 +281,7 @@ pub fn to_256(r: u8, g: u8, b: u8) -> u8 {
 
 /// Two pixels per cell: the top one is the character's colour (▀), the
 /// bottom one its background.
-pub fn draw_blocks(buf: &mut Buffer, area: Rect, picture: &I420, truecolor: bool) {
+pub fn draw_blocks(resizer: &mut Resizer, buf: &mut Buffer, area: Rect, picture: &I420, truecolor: bool) {
     // Cells are about twice as tall as wide, so a cell is 1x2 pixels and
     // the picture keeps its shape.
     let (w, h) = fit(
@@ -188,7 +294,7 @@ pub fn draw_blocks(buf: &mut Buffer, area: Rect, picture: &I420, truecolor: bool
     if w == 0 || h == 0 {
         return;
     }
-    let rgb = picture.to_rgb(w, h);
+    let rgb = scaled_rgb(resizer, picture, w, h);
     let cols = w as u16;
     let rows = (h / 2) as u16;
     let x0 = area.x + (area.width - cols.min(area.width)) / 2;
@@ -229,10 +335,35 @@ mod tests {
         pic.y.fill(235);
         let area = Rect::new(0, 0, 40, 10);
         let mut buf = Buffer::empty(area);
-        draw_blocks(&mut buf, area, &pic, true);
+        draw_blocks(&mut Resizer::new(), &mut buf, area, &pic, true);
         // 16:9 in 40x20 pixels is 35x20: centred columns 2..37.
         assert_eq!(buf[(20, 5)].symbol(), "▀");
         assert_eq!(buf[(0, 5)].symbol(), " ");
         assert!(matches!(buf[(20, 5)].fg, Color::Rgb(r, _, _) if r > 200));
+    }
+
+    #[test]
+    fn scaling_keeps_colours_and_smooths_edges() {
+        // Left half white, right half black, scaled down to an odd width.
+        let mut pic = I420::black(64, 36);
+        for row in 0..36 {
+            pic.y[row * 64..row * 64 + 32].fill(235);
+        }
+        let rgb = scaled_rgb(&mut Resizer::new(), &pic, 21, 12);
+        assert_eq!((rgb.width, rgb.height, rgb.data.len()), (21, 12, 21 * 12 * 3));
+        assert!(rgb.pixel(0, 6)[0] > 240, "white stays white");
+        assert!(rgb.pixel(20, 6)[0] < 10, "black stays black");
+        let edge = rgb.pixel(10, 6)[0];
+        assert!(
+            edge > 40 && edge < 220,
+            "the edge pixel is a blend, not a jagged step: {edge}"
+        );
+        // Colours come through: a red picture stays red.
+        let red = I420::from_rgb_like(64, 36, &[200, 30, 30].repeat(64 * 36), 3, false);
+        let px = scaled_rgb(&mut Resizer::new(), &red, 25, 14).pixel(12, 7);
+        assert!(px[0] > 180 && px[1] < 60 && px[2] < 60, "{px:?}");
+        // The same size is a plain conversion.
+        let same = scaled_rgb(&mut Resizer::new(), &pic, 64, 36);
+        assert_eq!(same.data, pic.to_rgb(64, 36).data);
     }
 }

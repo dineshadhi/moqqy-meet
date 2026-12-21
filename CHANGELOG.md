@@ -6,6 +6,8 @@ The first version: a video call app to deploy on Cloudflare.
 
 - `moqqy-meet` for the terminal (`cli/`): start and join calls from macOS and Linux terminals, in the same calls as the browser app. It asks for the camera and microphone in the terminal, has a lobby with a preview and mic level, shows everyone's video in the terminal (images where the terminal can show them, coloured blocks elsewhere) with chat, mute, camera and raised hands. Media goes through the moqqy crate in the browser app's format; libvpx and libopus are built from source.
 
+- The terminal client sends 360p, 480p, 720p or 1080p, picked in the lobby or with `--resolution`, at the browser app's sizes and bit rates (it sent 640x360). It draws pictures at each tile's exact pixel size with a sharp filter, up to 30 times a second.
+
 - Anyone can start a call: the Turnstile check and the key to start calls are gone, with their settings (`MEET_CREATE`, `MEET_CREATE_KEY`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`). Those settings, if still set on a Worker, are ignored. This lets the terminal client start calls too.
 
 - The joining page checks the network by opening the call's real relay session, in every browser, and warns only if it fails; joining uses that session for the call. The old check timed a token-less handshake and warned in Safari on networks where calls work. `/api/config` no longer has `relayOrigin`.

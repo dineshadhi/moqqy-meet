@@ -41,9 +41,10 @@ In a checkout made without `--recurse-submodules`, run
    (or Microphone), then reopen the terminal. On Linux it checks that the
    camera can be opened (you may need to be in the `video` group) and that
    there is a microphone.
-2. **Lobby.** Your name, the camera, microphone and speaker to use, a live
-   preview and a microphone level. Move with ↑↓, change a device with ←→,
-   `m` mutes, Enter joins. `-y` skips the lobby.
+2. **Lobby.** Your name, the camera and the resolution it sends, the
+   microphone and speaker to use, a live preview and a microphone level.
+   Move with ↑↓, change a choice with ←→, `m` mutes, Enter joins. `-y`
+   skips the lobby.
 3. **The call.** Everyone's picture in a grid, with their name, muted and
    raised-hand marks; the border turns green while someone speaks.
 
@@ -66,6 +67,18 @@ half-blocks per character, in true colour where the terminal has it and
 256 colours elsewhere (macOS Terminal). `--video blocks` or `--video pixels`
 picks one; `p` switches during a call.
 
+Images are drawn at each tile's exact size in the terminal's pixels, scaled
+with a sharp filter rather than by dropping pixels, and refreshed up to 30
+times a second (less where the terminal is slow to take them, as with
+Sixel). So the bigger the window, and the higher the resolution the others
+send, the sharper they look. Blocks are filtered the same way, but each
+character is still only two pixels.
+
+What you send: 360p, 480p (the default), 720p or 1080p, picked in the lobby
+or with `--resolution`, at the same sizes and bit rates as the browser app.
+The camera is asked for that size; one that can't give it sends the closest
+it has. 1080p sends the most data and can lag on slower connections.
+
 ### Options
 
 | Option | |
@@ -73,6 +86,7 @@ picks one; `p` switches during a call.
 | `--name NAME` | your name (default: your user name) |
 | `--server URL` | the meet server (default `https://meet.moqqy.com`, or `MOQQY_MEET_SERVER`) |
 | `--camera ID`, `--mic ID`, `--speaker ID` | a device from `moqqy-meet devices`, or `off` |
+| `--resolution 360\|480\|720\|1080` | the size of the picture you send (default 480) |
 | `--camera-off`, `--muted` | join with the camera off, or muted |
 | `--test-devices` | a test picture, a test tone and no sound out, instead of real devices |
 | `--no-ui --seconds N` | no screen: print what happens as JSON lines, and leave after N seconds |
@@ -91,7 +105,7 @@ picks one; `p` switches during a call.
   `{ codec, width, height }`, audio is a 20 ms Opus packet per object with a
   new group every second, and every object carries its capture time. Camera
   on and off are new runs of the track, as in the browser.
-- **Codecs:** VP8 out (640x360 at 24 frames a second); VP8, VP9 and H.264
+- **Codecs:** VP8 out (360p to 1080p at 30 frames a second); VP8, VP9 and H.264
   in, so whatever a browser sends plays. libvpx and libopus are git
   submodules in `media/vendor`, built by `media/build.rs`; H.264 comes from
   OpenH264, built from source by its crate.

@@ -112,11 +112,22 @@ fn two_terminals_see_hear_and_chat() {
     let mut kill = Kill(Vec::new());
     let (server, ca) = setup(dir.path(), &mut kill);
 
-    // Ada starts the call, and Bo joins by its link.
+    // Ada starts the call sending 1080p, and Bo joins by its link sending
+    // the default, 480p.
     let mut ada = client(
         &server,
         &ca,
-        &["new", "--name", "Ada", "--seconds", "14", "--say", "hello from Ada"],
+        &[
+            "new",
+            "--name",
+            "Ada",
+            "--seconds",
+            "14",
+            "--say",
+            "hello from Ada",
+            "--resolution",
+            "1080",
+        ],
     );
     let mut line = String::new();
     let mut ada_out = BufReader::new(ada.stdout.take().unwrap());
@@ -163,6 +174,23 @@ fn two_terminals_see_hear_and_chat() {
     assert!(chat.contains(&"Ada: hello from Ada"), "{chat:?}");
     assert!(chat.contains(&"Bo: hello from Bo"), "{chat:?}");
     assert!(summary["sent"].as_u64().unwrap() > 50, "Bo sent video: {summary}");
+    let size_of = |events: &[Value], name: &str| {
+        events
+            .iter()
+            .filter(|e| e["event"] == "person" && e["name"] == name)
+            .filter_map(|e| e["size"].as_array().cloned())
+            .next_back()
+    };
+    assert_eq!(
+        size_of(&bo, "Ada"),
+        Some(vec![1920.into(), 1080.into()]),
+        "Ada's 1080p reaches Bo"
+    );
+    assert_eq!(
+        size_of(&ada_rest, "Bo"),
+        Some(vec![854.into(), 480.into()]),
+        "Bo's 480p reaches Ada"
+    );
 
     // Ada saw Bo, with pictures, while he was there.
     assert!(

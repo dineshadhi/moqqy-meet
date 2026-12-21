@@ -9,9 +9,7 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-/// The size and rate a call asks cameras for; most give it or close to it.
-pub const WANT_WIDTH: u32 = 640;
-pub const WANT_HEIGHT: u32 = 480;
+/// The rate a call asks cameras for; most give it or close to it.
 pub const WANT_FPS: u32 = 30;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -57,9 +55,10 @@ pub struct Camera {
 pub type OnFrame = Box<dyn FnMut(I420, u64) + Send>;
 
 impl Camera {
-    /// Starts a camera by id. `on_frame` gets each picture and its capture
+    /// Starts a camera by id, asking for the size closest to `want` (width,
+    /// height) that it offers. `on_frame` gets each picture and its capture
     /// time (Unix microseconds) on the camera's thread.
-    pub fn open(id: &str, on_frame: OnFrame) -> Result<Camera, CameraError> {
+    pub fn open(id: &str, want: (u32, u32), on_frame: OnFrame) -> Result<Camera, CameraError> {
         let stop = Arc::new(AtomicBool::new(false));
         let (ready_tx, ready_rx) = std::sync::mpsc::channel();
         let flag = stop.clone();
@@ -68,9 +67,9 @@ impl Camera {
             .name("camera".into())
             .spawn(move || {
                 if id_owned == TEST_CAMERA {
-                    test_picture(flag, ready_tx, on_frame);
+                    test_picture(want, flag, ready_tx, on_frame);
                 } else {
-                    real::run(&id_owned, flag, ready_tx, on_frame);
+                    real::run(&id_owned, want, flag, ready_tx, on_frame);
                 }
             })
             .map_err(|e| CameraError::Failed(e.to_string()))?;
@@ -121,10 +120,10 @@ impl Drop for Camera {
 
 type Ready = std::sync::mpsc::Sender<Result<(String, (u32, u32)), CameraError>>;
 
-/// The test picture: colour bars with a bar that moves, at 15 frames a
-/// second, so a viewer can see it is live.
-fn test_picture(stop: Arc<AtomicBool>, ready: Ready, mut on_frame: OnFrame) {
-    let (w, h) = (640u32, 360u32);
+/// The test picture, at the size asked for: colour bars with a bar that
+/// moves, at 15 frames a second, so a viewer can see it is live.
+fn test_picture(want: (u32, u32), stop: Arc<AtomicBool>, ready: Ready, mut on_frame: OnFrame) {
+    let (w, h) = (want.0.clamp(64, 1920) & !1, want.1.clamp(36, 1080) & !1);
     let _ = ready.send(Ok(("Test picture".into(), (w, h))));
     let bars: [[u8; 3]; 7] = [
         [235, 235, 235],
@@ -139,12 +138,12 @@ fn test_picture(stop: Arc<AtomicBool>, ready: Ready, mut on_frame: OnFrame) {
     let start = Instant::now();
     let mut n = 0u64;
     while !stop.load(Ordering::Relaxed) {
-        let shift = (n * 6) as u32 % w;
+        let shift = (n * 6 * u64::from(w) / 640 % u64::from(w)) as u32;
         for y in 0..h {
             for x in 0..w {
                 let i = ((y * w + x) * 3) as usize;
                 let colour = if y > h * 3 / 4 {
-                    let on = (x + w - shift) % w < 40;
+                    let on = (x + w - shift) % w < w / 16;
                     if on {
                         [235, 235, 235]
                     } else {
@@ -173,7 +172,7 @@ mod real {
         Vec::new()
     }
 
-    pub fn run(id: &str, _stop: Arc<AtomicBool>, ready: Ready, _on_frame: OnFrame) {
+    pub fn run(id: &str, _want: (u32, u32), _stop: Arc<AtomicBool>, ready: Ready, _on_frame: OnFrame) {
         let _ = ready.send(Err(CameraError::NotFound(format!(
             "{id} (this build has only the test picture)"
         ))));
@@ -218,7 +217,7 @@ mod real {
         out
     }
 
-    pub fn run(id: &str, stop: Arc<AtomicBool>, ready: Ready, mut on_frame: OnFrame) {
+    pub fn run(id: &str, want: (u32, u32), stop: Arc<AtomicBool>, ready: Ready, mut on_frame: OnFrame) {
         let device = match Device::open(id) {
             Ok(d) => d,
             Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
@@ -244,13 +243,23 @@ mod real {
             .formats(BufType::VIDEO_CAPTURE)
             .filter_map(|f| f.ok().map(|f| f.pixel_format()))
             .collect();
-        let Some(format) = PREFERRED.into_iter().find(|f| formats.contains(f)) else {
+        // Above 640 wide, webcams give uncompressed pictures only slowly over
+        // USB, so take their JPEGs first.
+        let order: Vec<PixelFormat> = if want.0 > 640 {
+            let jpeg = [PixelFormat::MJPG, PixelFormat::JPEG];
+            jpeg.into_iter()
+                .chain(PREFERRED.into_iter().filter(|f| !jpeg.contains(f)))
+                .collect()
+        } else {
+            PREFERRED.to_vec()
+        };
+        let Some(format) = order.into_iter().find(|f| formats.contains(f)) else {
             let _ = ready.send(Err(CameraError::Failed(format!(
                 "{name} gives no picture format this app reads ({formats:?})"
             ))));
             return;
         };
-        let capture = match device.video_capture(PixFormat::new(WANT_WIDTH, WANT_HEIGHT, format)) {
+        let capture = match device.video_capture(PixFormat::new(want.0, want.1, format)) {
             Ok(c) => c,
             Err(e) => {
                 let _ = ready.send(Err(CameraError::Failed(format!("{name}: {e}"))));
@@ -352,14 +361,14 @@ mod real {
         }
     }
 
-    pub fn run(id: &str, stop: Arc<AtomicBool>, ready: Ready, mut on_frame: OnFrame) {
+    pub fn run(id: &str, want: (u32, u32), stop: Arc<AtomicBool>, ready: Ready, mut on_frame: OnFrame) {
         if !crate::permissions::status(crate::permissions::Kind::Camera).is_granted() {
             let _ = ready.send(Err(CameraError::Denied(crate::permissions::settings_hint(
                 crate::permissions::Kind::Camera,
             ))));
             return;
         }
-        let want = CameraFormat::new(Resolution::new(WANT_WIDTH, WANT_HEIGHT), FrameFormat::NV12, WANT_FPS);
+        let want = CameraFormat::new(Resolution::new(want.0, want.1), FrameFormat::NV12, WANT_FPS);
         let camera = nokhwa::Camera::new(
             index(id),
             RequestedFormat::new::<RgbFormat>(RequestedFormatType::Closest(want)),
@@ -440,6 +449,7 @@ mod tests {
         let sink = got.clone();
         let camera = Camera::open(
             TEST_CAMERA,
+            (640, 360),
             Box::new(move |p: I420, at: u64| sink.lock().unwrap().push((p.width, p.height, at))),
         )
         .unwrap();

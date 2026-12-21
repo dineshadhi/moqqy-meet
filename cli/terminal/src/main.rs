@@ -69,6 +69,10 @@ struct CallArgs {
     /// real devices.
     #[arg(long)]
     test_devices: bool,
+    /// The camera picture to send: 360, 480, 720 or 1080 (lines), as the
+    /// browser app offers. 1080 sends the most data.
+    #[arg(long, value_enum, default_value = "480")]
+    resolution: local::Resolution,
     /// Join with the camera off.
     #[arg(long)]
     camera_off: bool,
@@ -218,6 +222,7 @@ async fn run(room: String, args: CallArgs) -> ExitCode {
         camera: pick(args.camera.as_deref(), args.test_devices, real_camera),
         microphone: pick(args.mic.as_deref(), args.test_devices, real_mic),
         speaker: pick(args.speaker.as_deref(), args.test_devices, real_speaker),
+        resolution: args.resolution,
     };
     let name = args.name.clone().unwrap_or_else(default_name);
     let options = call::CallOptions {
@@ -254,6 +259,7 @@ async fn headless(options: call::CallOptions, choice: local::Choice, args: &Call
     {
         let mut l = local.lock().unwrap();
         l.muted.store(args.muted, std::sync::atomic::Ordering::Relaxed);
+        l.choice.resolution = choice.resolution;
         let camera = if args.camera_off { None } else { choice.camera.clone() };
         for (what, result) in [
             ("camera", l.set_camera(camera)),
