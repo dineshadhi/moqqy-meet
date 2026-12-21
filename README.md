@@ -30,6 +30,21 @@ carries everyone's video and sound.
 
 <!-- dash-content-end -->
 
+## Calls from a terminal
+
+`moqqy-meet` in [`cli/`](cli) starts and joins the same calls from a
+terminal on macOS or Linux, with your camera and microphone, video drawn in
+the terminal and the chat beside it. People in a browser and in a terminal
+see and hear each other.
+
+```sh
+git clone --recurse-submodules https://github.com/dineshadhi/moqqy-meet
+cargo install --path moqqy-meet/cli/terminal
+moqqy-meet new                    # or: moqqy-meet join kfr-tmb-wad
+```
+
+See [cli/README.md](cli/README.md).
+
 ## Build your own call app
 
 Copy the `public/moqqy/` folder into your app. It is plain JavaScript
@@ -258,9 +273,11 @@ This runs the Worker and the real Durable Object under `wrangler dev` at
 | `test/` | Unit tests (`npm test`): the settings, the Worker routes and the room Durable Object under Node |
 | `e2e/worker.mjs` | The Worker under `wrangler dev` with a deployment's settings, joined by Room clients from Node |
 | `e2e/app.mjs` | Two people in one call in headless Chrome; with `MOQ_RELAY_URL` set, video and sound over MoQ both ways |
+| `cli/` | `moqqy-meet` for the terminal (Rust): `terminal/` is the command and its screens, `media/` the cameras, microphones and codecs (libvpx and libopus as submodules in `media/vendor`); see [cli/README.md](cli/README.md) |
+| `e2e/terminal.mjs` | The terminal and the browser app in one call in headless Chrome: video, sound and chat both ways |
 | `scripts/sync-moqqy.mjs` | Copies moqqy's client into `public/moqqy` and checks it is unchanged |
 | `scripts/deploy.mjs` | Deploys with the settings and secrets from the environment, then checks the address answers |
-| `.github/workflows/` | `ci.yml` runs every test; `deploy.yml` deploys `main` to meet.moqqy.com |
+| `.github/workflows/` | `ci.yml` runs every test; `terminal.yml` builds and tests `cli/` on Linux and macOS and runs `e2e/terminal.mjs`; `deploy.yml` deploys `main` to meet.moqqy.com |
 
 The page is plain JavaScript modules served as they are: no build step and
 no packages. The Worker only needs Wrangler to deploy.
@@ -284,6 +301,8 @@ npm test
 npm test                 # unit tests
 node e2e/worker.mjs      # the Worker and Durable Object under wrangler dev
 node e2e/app.mjs shots   # two people in headless Chrome (CHROME=path if it is not found)
+(cd cli && cargo test)   # the terminal client, and two terminals in one call
+node e2e/terminal.mjs    # a terminal and the browser app in one call (build cli/ first)
 ```
 
 CI runs all of them on every pull request, checks `public/moqqy` against

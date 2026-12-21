@@ -4,6 +4,8 @@
 
 The first version: a video call app to deploy on Cloudflare.
 
+- `moqqy-meet` for the terminal (`cli/`): start and join calls from macOS and Linux terminals, in the same calls as the browser app. It asks for the camera and microphone in the terminal, has a lobby with a preview and mic level, shows everyone's video in the terminal (images where the terminal can show them, coloured blocks elsewhere) with chat, mute, camera and raised hands. Media goes through the moqqy crate in the browser app's format; libvpx and libopus are built from source.
+
 - The joining page checks the network by opening the call's real relay session, in every browser, and warns only if it fails; joining uses that session for the call. The old check timed a token-less handshake and warned in Safari on networks where calls work. `/api/config` no longer has `relayOrigin`.
 
 - The Deploy to Cloudflare page asks only for the relay token. Every other setting keeps its default and can be set later in the dashboard, where it stays across deploys. With nothing set, anyone who opens the page can start a call.

@@ -1,0 +1,13 @@
+moqqy-meet-media
+Copyright (c) 2026 The moqqy authors
+
+This crate builds and links third-party codecs, which keep their own
+licenses:
+
+* libvpx v1.15.2 (vendor/libvpx, a git submodule of
+  https://github.com/webmproject/libvpx), BSD-3-Clause with the WebM
+  project's patent grant; see vendor/libvpx/LICENSE and PATENTS.
+* libopus v1.5.2 (vendor/opus, a git submodule of
+  https://github.com/xiph/opus), BSD-3-Clause; see vendor/opus/COPYING.
+* OpenH264, through the openh264 crate, BSD-2-Clause, built from the
+  source that crate ships.

@@ -1,0 +1,6 @@
+[submodule "cli/media/vendor/libvpx"]
+	path = cli/media/vendor/libvpx
+	url = https://github.com/webmproject/libvpx
+[submodule "cli/media/vendor/opus"]
+	path = cli/media/vendor/opus
+	url = https://github.com/xiph/opus
