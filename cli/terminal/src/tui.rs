@@ -5,6 +5,7 @@
 use crate::call::{self, Action, CallOptions, View};
 use crate::local::{Choice, Local, Resolution};
 use crate::protocol;
+use crate::stats;
 use crate::video::{Mode, Video};
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use moqqy_meet_media::audio::{self, AudioDeviceInfo};
@@ -648,6 +649,8 @@ struct CallUi {
     typing: bool,
     draft: String,
     help: bool,
+    /// The stats view: a line under each tile and a panel beside them.
+    stats: bool,
 }
 
 async fn run_call(
@@ -662,6 +665,7 @@ async fn run_call(
         typing: false,
         draft: String::new(),
         help: false,
+        stats: false,
     };
     let mut tick = tokio::time::interval(Duration::from_millis(66));
     let mut leaving: Option<Instant> = None;
@@ -732,6 +736,7 @@ async fn run_call(
                         }
                     }
                     KeyCode::Char('?') => ui.help = !ui.help,
+                    KeyCode::Char('s') => ui.stats = !ui.stats,
                     KeyCode::Char('q') | KeyCode::Esc => {
                         if ui.help {
                             ui.help = false;
@@ -808,22 +813,43 @@ fn draw_call(f: &mut Frame, view: &View, ui: &CallUi, local: &Arc<Mutex<Local>>,
         Span::raw(format!("{people} {} · ", if people == 1 { "person" } else { "people" })),
         Span::styled(media, Style::new().fg(media_colour)),
         conn,
+        if ui.stats && !stats::net_line(&view.net).is_empty() {
+            Span::styled(
+                format!(" · relay {}", stats::net_line(&view.net)),
+                Style::new().fg(Color::Cyan),
+            )
+        } else {
+            Span::raw("")
+        },
     ]);
     f.render_widget(Paragraph::new(header), rows[0]);
 
-    // Body: the grid, and the chat beside it.
-    let body = if ui.chat_open {
+    // Body: the grid, and the stats and chat beside it.
+    let body = if ui.chat_open || ui.stats {
+        let width = if ui.stats { 50 } else { 42 };
         let split = Layout::new(
             Direction::Horizontal,
-            [Constraint::Min(20), Constraint::Length(42.min(area.width / 2))],
+            [Constraint::Min(20), Constraint::Length(width.min(area.width / 2))],
         )
         .split(rows[1]);
-        draw_chat(f, split[1], view, ui);
+        match (ui.stats, ui.chat_open) {
+            (true, true) => {
+                let side = Layout::new(
+                    Direction::Vertical,
+                    [Constraint::Percentage(55), Constraint::Percentage(45)],
+                )
+                .split(split[1]);
+                draw_stats(f, side[0], view);
+                draw_chat(f, side[1], view, ui);
+            }
+            (true, false) => draw_stats(f, split[1], view),
+            _ => draw_chat(f, split[1], view, ui),
+        }
         split[0]
     } else {
         rows[1]
     };
-    draw_grid(f, body, view, local, video);
+    draw_grid(f, body, view, local, video, ui.stats);
 
     // Footer: keys, or the latest notice.
     let me = &view.me;
@@ -844,6 +870,8 @@ fn draw_call(f: &mut Frame, view: &View, ui: &CallUi, local: &Arc<Mutex<Local>>,
             Span::raw(if me.hand { " lower hand  " } else { " raise hand  " }),
             key_hint("c"),
             Span::raw(format!(" chat{unread}  ")),
+            key_hint("s"),
+            Span::raw(if ui.stats { " hide stats  " } else { " stats  " }),
             key_hint("l"),
             Span::raw(" copy link  "),
             key_hint("p"),
@@ -892,9 +920,11 @@ struct Tile {
     hand: bool,
     speaking: bool,
     away: bool,
+    /// The stats line under the tile, while the stats view is on.
+    stats: Option<String>,
 }
 
-fn draw_grid(f: &mut Frame, area: Rect, view: &View, local: &Arc<Mutex<Local>>, video: &mut Video) {
+fn draw_grid(f: &mut Frame, area: Rect, view: &View, local: &Arc<Mutex<Local>>, video: &mut Video, show_stats: bool) {
     let (self_pic, mic_level, has_mic) = {
         let l = local.lock().unwrap();
         let p = l.preview.lock().unwrap().clone();
@@ -914,6 +944,7 @@ fn draw_grid(f: &mut Frame, area: Rect, view: &View, local: &Arc<Mutex<Local>>, 
         hand: me.hand,
         speaking: me.mic && mic_level > 0.08,
         away: false,
+        stats: show_stats.then(|| send_line(view)),
     }];
     for id in &view.order {
         let Some(p) = view.people.get(id) else { continue };
@@ -946,6 +977,7 @@ fn draw_grid(f: &mut Frame, area: Rect, view: &View, local: &Arc<Mutex<Local>>, 
             hand: person.hand,
             speaking: p.level > 0.05,
             away: person.away,
+            stats: show_stats.then(|| receive_line(p)),
         });
     }
     let (cols, rows) = grid(tiles.len(), area);
@@ -995,6 +1027,13 @@ fn draw_tile(f: &mut Frame, area: Rect, t: &Tile, video: &mut Video) {
         })
         .border_style(Style::new().fg(border))
         .title(Line::from(title));
+    let block = match t.stats.as_deref() {
+        Some(line) if !line.is_empty() => block.title_bottom(Line::from(Span::styled(
+            format!(" {line} "),
+            Style::new().fg(Color::Cyan),
+        ))),
+        _ => block,
+    };
     let inner = block.inner(area);
     f.render_widget(block, area);
     match &t.picture {
@@ -1033,6 +1072,208 @@ fn placeholder(f: &mut Frame, area: Rect, name: &str, note: &str) {
             .wrap(Wrap { trim: true }),
         Rect::new(area.x, y, area.width, h),
     );
+}
+
+/// The line under your tile: what you send.
+fn send_line(view: &View) -> String {
+    if view.me.cam && view.send_video.frames > 0 {
+        format!("you send {}", stats::video_line(&view.send_video))
+    } else if view.me.mic {
+        match stats::bitrate(view.send_audio.bitrate) {
+            Some(b) => format!("you send sound only · {b}"),
+            None => String::new(),
+        }
+    } else {
+        "you send nothing".into()
+    }
+}
+
+/// The line under someone's tile: what arrives from them.
+fn receive_line(p: &call::PersonView) -> String {
+    if p.person.cam && p.video_stats.frames > 0 {
+        stats::video_line(&p.video_stats)
+    } else {
+        let a = &p.audio_stats;
+        let mut parts = vec!["sound only".to_string()];
+        parts.extend(stats::bitrate(a.bitrate));
+        parts.extend(a.delay_ms.map(|d| format!("{d} ms")));
+        if parts.len() == 1 {
+            return String::new();
+        }
+        parts.join(" · ")
+    }
+}
+
+fn row(label: &str, value: impl Into<String>) -> Line<'static> {
+    Line::from(vec![
+        Span::styled(format!("{label:<14} "), Style::new().fg(DIM)),
+        Span::raw(value.into()),
+    ])
+}
+
+fn heading(text: impl Into<String>) -> Line<'static> {
+    Line::from(Span::styled(text.into(), Style::new().fg(ACCENT).bold()))
+}
+
+/// The track rows of one person or of what you send.
+fn track_rows(lines: &mut Vec<Line<'static>>, label: &str, t: &stats::Track, video: bool, received: bool) {
+    let mut first = Vec::new();
+    first.extend(t.codec.as_deref().map(stats::codec_name));
+    if video && t.width > 0 {
+        first.push(format!("{}×{}", t.width, t.height));
+    }
+    if video {
+        first.extend(t.fps.map(|f| format!("{f:.0} fps")));
+    }
+    first.extend(stats::bitrate(t.bitrate));
+    lines.push(row(
+        label,
+        if first.is_empty() {
+            "nothing yet".into()
+        } else {
+            first.join(" · ")
+        },
+    ));
+    if received {
+        if let Some(d) = t.delay_ms {
+            lines.push(row("", format!("delay {d} ms capture to decode")));
+        }
+        if video {
+            lines.push(row(
+                "",
+                format!(
+                    "groups {} late, {} skipped · freezes {}{}",
+                    t.late_groups,
+                    t.skipped_groups,
+                    t.freezes,
+                    if t.freeze_ms > 0 {
+                        format!(" ({:.1} s)", t.freeze_ms as f64 / 1000.0)
+                    } else {
+                        String::new()
+                    }
+                ),
+            ));
+        } else if t.late_groups > 0 {
+            lines.push(row("", format!("late groups {}", t.late_groups)));
+        }
+        lines.push(row(
+            "",
+            format!("waiting to decode {} · not decoded {}", t.buffered, t.dropped),
+        ));
+    } else if video {
+        lines.push(row(
+            "",
+            format!("frames {} · dropped before sending {}", t.frames, t.dropped),
+        ));
+    }
+}
+
+/// The stats panel: the relay connection, what you send, what arrives.
+fn draw_stats(f: &mut Frame, area: Rect, view: &View) {
+    let block = Block::bordered()
+        .border_type(BorderType::Rounded)
+        .border_style(Style::new().fg(DIM))
+        .title(" Stats (s to hide) ");
+    let inner = block.inner(area);
+    f.render_widget(block, area);
+    let n = &view.net;
+    let mut lines = vec![heading("Relay")];
+    match &n.location {
+        Some(l) => {
+            lines.push(row("Location", l.name()));
+            lines.push(row("", l.note()));
+        }
+        None => lines.push(row("Location", "not known yet")),
+    }
+    if let Some(h) = &n.relay_host {
+        lines.push(row("Host", h.clone()));
+    }
+    if let Some(sw) = &n.software {
+        lines.push(row("Software", sw.clone()));
+    }
+    lines.push(row(
+        "Protocol",
+        format!(
+            "MoQ {}{}",
+            stats::DRAFT,
+            n.transport.map(|t| format!(" · {t}")).unwrap_or_default()
+        ),
+    ));
+    if let Some(rtt) = n.rtt {
+        let low = n
+            .min_rtt
+            .map(|m| format!(" · lowest {}", stats::millis(m)))
+            .unwrap_or_default();
+        lines.push(row("Round trip", format!("{}{low}", stats::millis(rtt))));
+    }
+    if n.sent_packets > 0 {
+        let now = n
+            .recent_loss
+            .map(|l| format!(" · {:.1}% now", l * 100.0))
+            .unwrap_or_default();
+        lines.push(row(
+            "Lost packets",
+            format!(
+                "{} of {} ({:.1}%){now}",
+                n.lost_packets,
+                n.sent_packets,
+                n.loss().unwrap_or(0.0) * 100.0
+            ),
+        ));
+    }
+    if let Some(r) = n.retransmitted_bytes {
+        lines.push(row("Resent", stats::bytes(r as usize)));
+    }
+    if let Some(rate) = stats::bitrate(n.send_rate.map(|b| b as f64 * 8.0)) {
+        lines.push(row("Send bandwidth", format!("{rate} estimated")));
+    }
+    if let Some(at) = n.connected_at {
+        lines.push(row(
+            "Connected for",
+            format!(
+                "{} · {} reconnect{}",
+                stats::duration(at.elapsed()),
+                n.reconnects,
+                if n.reconnects == 1 { "" } else { "s" }
+            ),
+        ));
+    }
+    lines.push(row(
+        "Queued to send",
+        format!("{} frames · {}", n.queued_frames, stats::bytes(n.queued_bytes)),
+    ));
+    lines.push(Line::from(""));
+    lines.push(heading("You send"));
+    if view.me.cam {
+        track_rows(&mut lines, "Camera", &view.send_video, true, false);
+    }
+    if view.me.mic {
+        track_rows(&mut lines, "Microphone", &view.send_audio, false, false);
+    }
+    if !view.me.cam && !view.me.mic {
+        lines.push(row("", "nothing"));
+    }
+    for id in &view.order {
+        let Some(p) = view.people.get(id) else { continue };
+        lines.push(Line::from(""));
+        lines.push(heading(if p.person.name.is_empty() {
+            "Someone".to_string()
+        } else {
+            p.person.name.clone()
+        }));
+        if p.person.cam {
+            track_rows(&mut lines, "Camera", &p.video_stats, true, true);
+        }
+        if p.person.mic {
+            track_rows(&mut lines, "Sound", &p.audio_stats, false, true);
+        }
+        if !p.person.cam && !p.person.mic {
+            lines.push(row("", "no camera or sound"));
+        }
+    }
+    lines.push(Line::from(""));
+    lines.push(Line::from("Delay compares the sender's clock with yours.").fg(DIM));
+    f.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), inner);
 }
 
 fn draw_chat(f: &mut Frame, area: Rect, view: &View, ui: &CallUi) {
@@ -1112,7 +1353,7 @@ fn wrap(text: &str, width: usize) -> Vec<String> {
 }
 
 fn draw_help(f: &mut Frame, area: Rect) {
-    let a = card(area, 52, 15);
+    let a = card(area, 52, 16);
     f.render_widget(Clear, a);
     let lines = vec![
         Line::from("Keys").bold().fg(ACCENT),
@@ -1122,6 +1363,7 @@ fn draw_help(f: &mut Frame, area: Rect) {
         Line::from("h      raise or lower your hand"),
         Line::from("c      open or close the chat (i to type)"),
         Line::from("l      copy the call's link"),
+        Line::from("s      show or hide the stats"),
         Line::from("p      pictures as images or as blocks"),
         Line::from("q      leave the call"),
         Line::from(""),
@@ -1183,6 +1425,64 @@ async fn end_screen(terminal: &mut DefaultTerminal, events: &mut mpsc::Unbounded
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_stats_panel_shows_the_relay_what_you_send_and_what_arrives() {
+        use ratatui::backend::TestBackend;
+        let mut view = View::default();
+        view.net.relay_host = Some("relay.example".into());
+        view.net.transport = Some("WebTransport");
+        view.net.software = Some("relay/1".into());
+        view.net.location = Some(stats::Location {
+            colo: "MAA".into(),
+            source: stats::Source::Trace,
+        });
+        view.net.connected(Instant::now());
+        view.net.update(&stats::Sample {
+            rtt: Duration::from_millis(38),
+            sent_packets: 2000,
+            lost_packets: 4,
+            send_rate: Some(400_000),
+            ..stats::Sample::default()
+        });
+        view.me.cam = true;
+        view.me.mic = true;
+        view.send_video.codec = Some("vp8".into());
+        view.send_video.width = 640;
+        view.send_video.height = 360;
+        view.send_video.fps = Some(24.0);
+        view.send_video.bitrate = Some(700_000.0);
+        let mut bo = call::PersonView::default();
+        bo.person.name = "Bo".into();
+        bo.person.cam = true;
+        bo.video_stats.delay_ms = Some(140);
+        bo.video_stats.skipped_groups = 2;
+        view.people.insert("b0".into(), bo);
+        view.order.push("b0".into());
+        let mut terminal = ratatui::Terminal::new(TestBackend::new(50, 40)).unwrap();
+        terminal.draw(|f| draw_stats(f, f.area(), &view)).unwrap();
+        let text: String = terminal
+            .backend()
+            .buffer()
+            .content()
+            .chunks(50)
+            .map(|row| row.iter().map(|c| c.symbol()).collect::<String>() + "\n")
+            .collect();
+        for want in [
+            "MAA, Chennai",
+            "asked of the relay's host",
+            "MoQ draft-18 · WebTransport",
+            "38 ms",
+            "4 of 2000 (0.2%)",
+            "3.2 Mbps estimated",
+            "VP8 · 640×360 · 24 fps · 700 kbps",
+            "Bo",
+            "delay 140 ms",
+            "2 skipped",
+        ] {
+            assert!(text.contains(want), "{want:?} missing from:\n{text}");
+        }
+    }
 
     #[test]
     fn grids_put_people_side_by_side_on_wide_terminals() {

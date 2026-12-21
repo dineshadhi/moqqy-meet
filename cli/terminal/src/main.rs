@@ -8,6 +8,7 @@ mod moq;
 mod protocol;
 mod server;
 mod signaling;
+mod stats;
 mod tui;
 mod video;
 
@@ -340,6 +341,7 @@ async fn headless(options: call::CallOptions, choice: local::Choice, args: &Call
                     "heard": local.lock().unwrap().mixer.received(&p.person.id) > 0,
                 })).collect::<Vec<_>>(),
                 "chat": v.chat.iter().filter(|c| c.kind == "text").map(|c| format!("{}: {}", c.name, c.text)).collect::<Vec<_>>(),
+                "stats": stats_json(&v),
             });
             println!("{summary}");
             let _ = call.actions.send(call::Action::Leave);
@@ -347,4 +349,35 @@ async fn headless(options: call::CallOptions, choice: local::Choice, args: &Call
             return ExitCode::SUCCESS;
         }
     }
+}
+
+/// What the stats view would show, for --no-ui runs and tests.
+fn stats_json(v: &call::View) -> serde_json::Value {
+    let track = |t: &stats::Track| {
+        serde_json::json!({
+            "codec": t.codec, "width": t.width, "height": t.height, "fps": t.fps, "bitrate": t.bitrate,
+            "frames": t.frames, "bytes": t.bytes, "dropped": t.dropped, "delay_ms": t.delay_ms,
+            "late_groups": t.late_groups, "skipped_groups": t.skipped_groups, "freezes": t.freezes,
+            "buffered": t.buffered,
+        })
+    };
+    let n = &v.net;
+    serde_json::json!({
+        "relay": {
+            "host": n.relay_host, "transport": n.transport, "software": n.software,
+            "location": n.location.as_ref().map(|l| serde_json::json!({
+                "colo": l.colo, "name": l.name(),
+                "source": match l.source { stats::Source::Connection => "connection", stats::Source::Trace => "trace" },
+            })),
+            "rtt_ms": n.rtt.map(|d| d.as_millis() as u64), "min_rtt_ms": n.min_rtt.map(|d| d.as_millis() as u64),
+            "sent_packets": n.sent_packets, "lost_packets": n.lost_packets, "retransmitted_bytes": n.retransmitted_bytes,
+            "send_rate": n.send_rate, "reconnects": n.reconnects,
+            "connected_ms": n.connected_at.map(|t| t.elapsed().as_millis() as u64),
+            "queued_bytes": n.queued_bytes, "queued_frames": n.queued_frames,
+        },
+        "send": { "video": track(&v.send_video), "audio": track(&v.send_audio) },
+        "receive": v.people.values().map(|p| serde_json::json!({
+            "name": p.person.name, "video": track(&p.video_stats), "audio": track(&p.audio_stats),
+        })).collect::<Vec<_>>(),
+    })
 }

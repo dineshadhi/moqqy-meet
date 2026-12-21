@@ -199,6 +199,35 @@ try {
     log(`Ada publishes ${a.namespace} with tracks ${a.self.sending.join(", ")}`);
     await screenshot(ada, "3-call-desktop-media");
     await screenshot(bob, "4-call-phone-media");
+
+    // 5. Stats: a line on every tile, the relay's place and round trip on top.
+    await click(ada, "ctl-stats");
+    await click(bob, "ctl-stats");
+    await waitFor(
+      "stats lines on Ada's and Bob's tiles",
+      async () => {
+        const [sa, sb] = [await state(ada), await state(bob)];
+        const bobLine = sa.stats.lines[sb.self.id] ?? "";
+        const adaLine = sb.stats.lines[sa.self.id] ?? "";
+        log(`stats: Ada sees Bob "${bobLine}", self "${sa.stats.lines.self}", top "${sa.stats.relayLine}"; Bob sees Ada "${adaLine}"`);
+        return /fps/.test(bobLine) && /kbps|Mbps/.test(bobLine) && /fps/.test(adaLine) && /^You send/.test(sa.stats.lines.self ?? "") && !!sa.stats.relayLine;
+      },
+      30_000,
+    );
+    const where = (await state(ada)).stats.where;
+    log(`relay location: ${where ? `${where.name}, found by asking the ${where.source === "relay" ? "relay's host" : "page's host (the relay's host did not answer this page)"}` : "not found (neither host answered /cdn-cgi/trace)"}`);
+    const numbers = await ada.eval(() => window.meetApp.roomStats());
+    log(`Ada's connection: ${JSON.stringify(numbers.connection)}`);
+    log(`Ada sends: ${JSON.stringify(numbers.send)}`);
+    log(`Ada receives: ${JSON.stringify(numbers.receive.map((p) => p.tracks))}`);
+    if (!(numbers.connection.rttMs > 0)) log("note: this Chrome reports no WebTransport round trip");
+    await ada.eval(() => document.querySelector(".grid .tile .tile-stats-line")?.click());
+    await sleep(300);
+    await screenshot(ada, "3-call-desktop-stats");
+    await screenshot(bob, "4-call-phone-stats");
+    await ada.eval(() => document.querySelector(".grid .tile .tile-stats-line")?.click());
+    await click(ada, "ctl-stats");
+    await click(bob, "ctl-stats");
   }
 
   // Switch one participant offline and back online without rejoining. This

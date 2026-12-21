@@ -56,6 +56,7 @@ In a checkout made without `--recurse-submodules`, run
 | `c` | open or close the chat (`i` to type, Enter sends, Esc stops typing) |
 | `l` | copy the call's link (through the terminal, OSC 52) |
 | `p` | pictures as images or as coloured blocks |
+| `s` | stats: a line under each tile (size, frame rate, bitrate, delay) and a panel with the relay's location, round trip, loss and more |
 | `?` | all keys |
 | `q` | leave |
 
