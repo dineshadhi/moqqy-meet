@@ -38,8 +38,7 @@ the terminal and the chat beside it. People in a browser and in a terminal
 see and hear each other.
 
 ```sh
-git clone --recurse-submodules https://github.com/dineshadhi/moqqy-meet
-cargo install --path moqqy-meet/cli/terminal
+cargo install moqqy-meet
 moqqy-meet new                    # or: moqqy-meet join kfr-tmb-wad
 ```
 

@@ -1,4 +1,4 @@
-moqqy-meet-cli
+moqqy-meet
 Copyright (c) 2026 The moqqy authors
 
 examples/test_relay.rs is adapted from moqqy-relay in

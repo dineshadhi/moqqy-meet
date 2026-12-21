@@ -3,11 +3,35 @@ name = "moqqy-meet-media"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+license = "(MIT OR Apache-2.0) AND BSD-3-Clause"
 repository.workspace = true
 description = "Cameras, microphones, speakers and codecs (VP8, VP9, H.264, Opus) for moqqy-meet in the terminal"
-publish = false
+homepage.workspace = true
+readme = "README.md"
+keywords = ["vp8", "opus", "h264", "camera", "microphone"]
+categories = ["multimedia::video", "multimedia::audio"]
 # vendor/ holds libvpx and libopus as git submodules; build.rs builds them.
+# The package carries their library sources and licences, and leaves out
+# their tests, tools, examples, docs, training data and the third-party
+# code the build doesn't use, so it fits crates.io's size limit.
+exclude = [
+    "vendor/**/.*",
+    "vendor/libvpx/test/**",
+    "vendor/libvpx/build_debug/**",
+    "vendor/libvpx/examples/**",
+    "vendor/libvpx/tools/**",
+    "vendor/libvpx/third_party/googletest/**",
+    "vendor/libvpx/third_party/libwebm/**",
+    "vendor/libvpx/third_party/libyuv/**",
+    "vendor/opus/dnn/**",
+    "vendor/opus/doc/**",
+    "vendor/opus/tests/**",
+    "vendor/opus/training/**",
+    "vendor/opus/cmake/**",
+    "vendor/opus/meson/**",
+    "vendor/opus/scripts/**",
+    "vendor/opus/m4/**",
+]
 links = "moqqy_meet_media"
 
 [features]

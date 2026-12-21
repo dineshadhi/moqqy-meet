@@ -1736,7 +1736,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "moqqy-meet-cli"
+name = "moqqy-meet"
 version = "0.1.0"
 dependencies = [
  "bytes",
@@ -1784,8 +1784,8 @@ dependencies = [
 
 [[package]]
 name = "moqqy-proto"
-version = "0.2.0"
-source = "git+https://github.com/dineshadhi/moqqy?rev=1b8a3e740b67b550cda985033de18a70582e4132#1b8a3e740b67b550cda985033de18a70582e4132"
+version = "0.3.0"
+source = "git+https://github.com/dineshadhi/moqqy?rev=c45228ddae3612a6f5d374199ec5730b66ab9263#c45228ddae3612a6f5d374199ec5730b66ab9263"
 dependencies = [
  "bytes",
  "quinn-proto",
@@ -1799,8 +1799,8 @@ dependencies = [
 
 [[package]]
 name = "moqqy-rs"
-version = "0.2.0"
-source = "git+https://github.com/dineshadhi/moqqy?rev=1b8a3e740b67b550cda985033de18a70582e4132#1b8a3e740b67b550cda985033de18a70582e4132"
+version = "0.3.0"
+source = "git+https://github.com/dineshadhi/moqqy?rev=c45228ddae3612a6f5d374199ec5730b66ab9263#c45228ddae3612a6f5d374199ec5730b66ab9263"
 dependencies = [
  "bytes",
  "moqqy-proto",

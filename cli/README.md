@@ -24,6 +24,12 @@ ALSA's headers too (`sudo apt install libasound2-dev` on Debian and Ubuntu,
 libvpx is built with its fast x86 code.
 
 ```
+cargo install moqqy-meet
+```
+
+To build from a checkout instead:
+
+```
 git clone --recurse-submodules https://github.com/dineshadhi/moqqy-meet
 cd moqqy-meet
 cargo install --path cli/terminal
@@ -114,7 +120,7 @@ it has. 1080p sends the most data and can lag on slower connections.
 - **Signalling** is the meet protocol (`public/moqqy/meet/protocol.js`):
   JSON over the room's WebSocket, with keep-alive pings, and reconnecting
   with the same id after a network change.
-- **Media** goes through the [moqqy](https://crates.io/crates/moqqy) crate:
+- **Media** goes through the [moqqy-rs](https://crates.io/crates/moqqy-rs) crate:
   one MoQ session to the call's relay over WebTransport, a `Publisher` for
   your own `audio` and `video` tracks and a `Subscriber` for everyone
   else's. The objects are in the browser app's format
