@@ -78,7 +78,7 @@ fn vpx_target(target: &str, has_asm: bool) -> &'static str {
         return "generic-gnu";
     }
     match (arch.as_str(), os.as_str()) {
-        ("aarch64", "macos") => "arm64-darwin-gcc",
+        ("aarch64", "macos") => "arm64-darwin20-gcc",
         ("aarch64", "linux") => "arm64-linux-gcc",
         ("x86_64", "macos") if has_asm => "x86_64-darwin20-gcc",
         ("x86_64", "linux") if has_asm => "x86_64-linux-gcc",

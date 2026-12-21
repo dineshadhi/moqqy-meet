@@ -13,7 +13,7 @@
 // the call runs on the real Worker (wrangler dev) and that relay. Without
 // it, on cli/terminal/tests/meet-server.mjs and the moqqy crate's relay
 // (cli/terminal/examples/test_relay.rs) on this machine, which Chrome
-// trusts by the key of its throwaway certificate.
+// trusts by the hash of its short-lived certificate.
 //
 //   cargo build --manifest-path cli/Cargo.toml -p moqqy-meet-cli --examples --bins
 //   node e2e/terminal.mjs
@@ -64,6 +64,7 @@ try {
   let base;
   let chromeArgs = [];
   let cliArgs = [];
+  let trustRelay = null;
   if (RELAY_URL) {
     const { startWorker } = await import("./wrangler.mjs");
     const worker = await startWorker({ vars: { MEET_CREATE: "open" } });
@@ -77,10 +78,11 @@ try {
     const leaf = join(tmp, "leaf.pem");
     start(TEST_RELAY, [`127.0.0.1:${port}`, ca, "0", leaf]);
     await waitFor("the test relay", () => readFile(ca, "utf8").then(() => true, () => false));
-    const spki = createHash("sha256")
-      .update(new X509Certificate(await readFile(leaf)).publicKey.export({ type: "spki", format: "der" }))
-      .digest("base64");
-    const server = start("node", [join(ROOT, "cli/terminal/tests/meet-server.mjs"), "0", `https://localhost:${port}/`, "--serve-app"]);
+    // Chrome trusts the throwaway certificate by its hash, as WebTransport's
+    // serverCertificateHashes allows for a short-lived ECDSA certificate.
+    const certHash = [...createHash("sha256").update(new X509Certificate(await readFile(leaf)).raw).digest()];
+    trustRelay = certHash;
+    const server = start("node", [join(ROOT, "cli/terminal/tests/meet-server.mjs"), "0", `https://127.0.0.1:${port}/`, "--serve-app"]);
     const serverPort = await new Promise((ok, fail) => {
       createInterface({ input: server.stdout }).on("line", (l) => {
         const m = l.match(/^listening (\d+)/);
@@ -89,11 +91,6 @@ try {
       server.on("exit", () => fail(new Error("the meet server stopped")));
     });
     base = `http://127.0.0.1:${serverPort}`;
-    chromeArgs = [
-      `--origin-to-force-quic-on=localhost:${port}`,
-      `--ignore-certificate-errors-spki-list=${spki}`,
-      "--webtransport-developer-mode",
-    ];
     cliArgs = ["--relay-ca", ca];
     log(`meet server at ${base}; test relay on ${port}`);
   }
@@ -113,6 +110,20 @@ try {
   chrome = await startChrome(chromeArgs);
   const page = (globalThis.page = await chrome.open("about:blank"));
   await page.send("Page.enable");
+  if (trustRelay) {
+    await page.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `(() => {
+        const WT = globalThis.WebTransport;
+        if (!WT) return;
+        const value = new Uint8Array(${JSON.stringify(trustRelay)});
+        globalThis.WebTransport = class extends WT {
+          constructor(url, options = {}) {
+            super(url, { ...options, serverCertificateHashes: [{ algorithm: "sha-256", value }] });
+          }
+        };
+      })();`,
+    });
+  }
   await page.send("Page.navigate", { url: `${base}/join/${created.room}` });
   const state = () => page.eval(() => window.meetApp?.state());
   await waitFor("the browser's setup", async () => (await state())?.view === "setup", 30_000);
