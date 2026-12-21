@@ -89,7 +89,11 @@ try {
       server.on("exit", () => fail(new Error("the meet server stopped")));
     });
     base = `http://127.0.0.1:${serverPort}`;
-    chromeArgs = [`--origin-to-force-quic-on=localhost:${port}`, `--ignore-certificate-errors-spki-list=${spki}`];
+    chromeArgs = [
+      `--origin-to-force-quic-on=localhost:${port}`,
+      `--ignore-certificate-errors-spki-list=${spki}`,
+      "--webtransport-developer-mode",
+    ];
     cliArgs = ["--relay-ca", ca];
     log(`meet server at ${base}; test relay on ${port}`);
   }
@@ -107,7 +111,7 @@ try {
 
   // 2. The browser joins it.
   chrome = await startChrome(chromeArgs);
-  const page = await chrome.open("about:blank");
+  const page = (globalThis.page = await chrome.open("about:blank"));
   await page.send("Page.enable");
   await page.send("Page.navigate", { url: `${base}/join/${created.room}` });
   const state = () => page.eval(() => window.meetApp?.state());
@@ -122,11 +126,18 @@ try {
   await waitFor("the browser in the call", async () => (await state())?.connected, 30_000);
 
   // 3. Media both ways. The browser's side, as it reports it:
+  let polls = 0;
   const fromTerminal = await waitFor(
     "the browser plays the terminal's video and sound",
     async () => {
-      const p = (await state()).peers.find((x) => x.name === "Terminal");
-      log(`browser ← terminal: video ${p?.video?.frames ?? "-"} frames, audio ${p?.audio?.played ?? "-"} played`);
+      const s = await state();
+      const p = s.peers.find((x) => x.name === "Terminal");
+      if (polls++ % 8 === 0) {
+        log(
+          `browser media ${s.mediaState}, sends ${s.self?.sending}; sees ${JSON.stringify(s.peers)}; ` +
+            `terminal: ${JSON.stringify(events.filter((e) => e.event !== "connection").slice(-3))}`,
+        );
+      }
       return p?.video?.frames > 20 && p?.audio?.played > 20 ? p : null;
     },
     60_000,
@@ -156,6 +167,7 @@ try {
 } catch (e) {
   failed = true;
   console.error(e);
+  for (const l of globalThis.page?.logs ?? []) console.error(`[page] ${l}`);
 } finally {
   await chrome?.stop().catch(() => {});
   for (const c of children) c.kill();
