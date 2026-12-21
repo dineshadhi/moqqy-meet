@@ -9,6 +9,7 @@ moqqy-meet new                      # start a call and join it
 moqqy-meet join kfr-tmb-wad         # join by code
 moqqy-meet join https://meet.moqqy.com/join/kfr-tmb-wad
 moqqy-meet devices                  # list cameras, microphones and speakers
+moqqy-meet server meet.example.com  # use another meet server from now on
 ```
 
 Runs on macOS and Linux. Windows is not supported yet.
@@ -32,6 +33,22 @@ In a checkout made without `--recurse-submodules`, run
 `git submodule update --init --recursive` first.
 
 ## A call
+
+The first `new` or `join` by code asks which meet server you use (Enter
+takes `https://meet.moqqy.com`) and saves it in moqqy's settings file,
+`~/.config/moqqy/moqqy.conf` (`$XDG_CONFIG_HOME/moqqy/moqqy.conf` when that
+is set), on macOS too:
+
+```
+[meet]
+server = https://meet.moqqy.com
+```
+
+After that it doesn't ask. `moqqy-meet server` shows the saved server and
+`moqqy-meet server <address>` changes it. `--server` (or
+`MOQQY_MEET_SERVER`) uses another server for one run without saving it, and
+joining by a link uses the link's server. Runs with `--no-ui`, or without a
+terminal to ask in, never ask: they use the saved server or the default.
 
 1. **Camera and microphone.** Before anything opens, the first screen says
    what the call needs and asks for it. On macOS, press Enter and answer
@@ -85,7 +102,7 @@ it has. 1080p sends the most data and can lag on slower connections.
 | Option | |
 | --- | --- |
 | `--name NAME` | your name (default: your user name) |
-| `--server URL` | the meet server (default `https://meet.moqqy.com`, or `MOQQY_MEET_SERVER`) |
+| `--server URL` | the meet server for this run (or `MOQQY_MEET_SERVER`); without it, the saved one |
 | `--camera ID`, `--mic ID`, `--speaker ID` | a device from `moqqy-meet devices`, or `off` |
 | `--resolution 360\|480\|720\|1080` | the size of the picture you send (default 480) |
 | `--camera-off`, `--muted` | join with the camera off, or muted |

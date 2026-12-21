@@ -7,6 +7,7 @@ mod local;
 mod moq;
 mod protocol;
 mod server;
+mod settings;
 mod signaling;
 mod stats;
 mod tui;
@@ -47,6 +48,11 @@ enum Command {
     },
     /// List cameras, microphones and speakers.
     Devices,
+    /// Show the saved meet server, or save another (like meet.example.com).
+    Server {
+        /// The server to save. Without it, shows the saved one.
+        address: Option<String>,
+    },
 }
 
 #[derive(Args, Clone)]
@@ -54,9 +60,10 @@ struct CallArgs {
     /// Your name in the call.
     #[arg(long, env = "MOQQY_MEET_NAME")]
     name: Option<String>,
-    /// The meet server.
-    #[arg(long, env = "MOQQY_MEET_SERVER", default_value = server::DEFAULT_SERVER)]
-    server: String,
+    /// The meet server for this run. Without it, the one saved in
+    /// ~/.config/moqqy/moqqy.conf, which the first call asks for.
+    #[arg(long, env = "MOQQY_MEET_SERVER")]
+    server: Option<String>,
     /// Camera to use (an id from `moqqy-meet devices`, "test" or "off").
     #[arg(long)]
     camera: Option<String>,
@@ -120,6 +127,7 @@ fn main() -> ExitCode {
             devices();
             ExitCode::SUCCESS
         }
+        Command::Server { address } => server_command(address),
         Command::New(args) => runtime.block_on(new_call(args)),
         Command::Join { code, args } => runtime.block_on(join(code, args)),
     }
@@ -145,18 +153,55 @@ fn fail(message: impl std::fmt::Display) -> ExitCode {
     ExitCode::FAILURE
 }
 
-async fn new_call(args: CallArgs) -> ExitCode {
-    let room = match server::create(&args.server).await {
+/// `moqqy-meet server [address]`.
+fn server_command(address: Option<String>) -> ExitCode {
+    let Some(path) = settings::file() else {
+        return fail("there is no home folder to keep settings in");
+    };
+    match address {
+        Some(a) => match settings::clean_server(&a).and_then(|s| settings::save_server(&path, &s).map(|()| s)) {
+            Ok(s) => {
+                println!("Calls now use {s} (saved in {}).", path.display());
+                ExitCode::SUCCESS
+            }
+            Err(e) => fail(e),
+        },
+        None => {
+            match settings::saved_server(&path) {
+                Some(s) => println!("{s} (saved in {})", path.display()),
+                None => println!(
+                    "No server saved yet: the next call asks, and offers {}.",
+                    server::DEFAULT_SERVER
+                ),
+            }
+            ExitCode::SUCCESS
+        }
+    }
+}
+
+/// The server for this run, asking the first time (see settings.rs).
+fn pick_server(args: &mut CallArgs) -> Result<String, String> {
+    let s = settings::server(args.server.take(), !args.no_ui)?;
+    args.server = Some(s.clone());
+    Ok(s)
+}
+
+async fn new_call(mut args: CallArgs) -> ExitCode {
+    let server = match pick_server(&mut args) {
+        Ok(s) => s,
+        Err(e) => return fail(e),
+    };
+    let room = match server::create(&server).await {
         Ok(room) => room,
         Err(e) => return fail(e),
     };
     if args.no_ui {
         println!(
             "{}",
-            serde_json::json!({ "event": "created", "room": room, "link": server::link(&args.server, &room) })
+            serde_json::json!({ "event": "created", "room": room, "link": server::link(&server, &room) })
         );
     } else {
-        eprintln!("Started a call: {}", server::link(&args.server, &room));
+        eprintln!("Started a call: {}", server::link(&server, &room));
     }
     run(room, args).await
 }
@@ -165,8 +210,11 @@ async fn join(code: String, mut args: CallArgs) -> ExitCode {
     let Some(room) = protocol::parse_code(&code) else {
         return fail(format!("{code} is not a call code (like kfr-tmb-wad) or a call link"));
     };
+    // A link names its server; a bare code needs the saved one.
     if let Some(server) = protocol::server_of_link(&code) {
-        args.server = server;
+        args.server = Some(server);
+    } else if let Err(e) = pick_server(&mut args) {
+        return fail(e);
     }
     run(room, args).await
 }
@@ -227,7 +275,7 @@ async fn run(room: String, args: CallArgs) -> ExitCode {
     };
     let name = args.name.clone().unwrap_or_else(default_name);
     let options = call::CallOptions {
-        server: args.server.clone(),
+        server: args.server.clone().unwrap_or_else(|| server::DEFAULT_SERVER.into()),
         room,
         name,
         relay_roots,
