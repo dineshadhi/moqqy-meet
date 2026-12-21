@@ -221,6 +221,7 @@ try {
     log(`Ada sends: ${JSON.stringify(numbers.send)}`);
     log(`Ada receives: ${JSON.stringify(numbers.receive.map((p) => p.tracks))}`);
     if (!(numbers.connection.rttMs > 0)) log("note: this Chrome reports no WebTransport round trip");
+    log(`WebTransport getStats in this Chrome: ${JSON.stringify(await ada.eval(() => window.meetApp.transportStatsProbe()))}`);
     await ada.eval(() => document.querySelector(".grid .tile .tile-stats-line")?.click());
     await sleep(300);
     await screenshot(ada, "3-call-desktop-stats");

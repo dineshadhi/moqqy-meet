@@ -1096,7 +1096,7 @@ fn receive_line(p: &call::PersonView) -> String {
         let a = &p.audio_stats;
         let mut parts = vec!["sound only".to_string()];
         parts.extend(stats::bitrate(a.bitrate));
-        parts.extend(a.delay_ms.map(|d| format!("{d} ms")));
+        parts.extend(a.delay_ms.map(|d| format!("{} ms", d.max(0))));
         if parts.len() == 1 {
             return String::new();
         }
@@ -1136,7 +1136,7 @@ fn track_rows(lines: &mut Vec<Line<'static>>, label: &str, t: &stats::Track, vid
     ));
     if received {
         if let Some(d) = t.delay_ms {
-            lines.push(row("", format!("delay {d} ms capture to decode")));
+            lines.push(row("", format!("delay {} ms capture to decode", d.max(0))));
         }
         if video {
             lines.push(row(

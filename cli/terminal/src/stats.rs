@@ -353,7 +353,8 @@ pub fn video_line(t: &Track) -> String {
         parts.push(b);
     }
     if let Some(d) = t.delay_ms {
-        parts.push(format!("{d} ms"));
+        // Clocks that disagree can make it look negative.
+        parts.push(format!("{} ms", d.max(0)));
     }
     parts.join(" · ")
 }

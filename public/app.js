@@ -1670,6 +1670,24 @@ window.meetApp = {
       config,
     };
   },
+  /** What this browser's WebTransport getStats() gives, on a session of its own to the call's relay (for tests). */
+  async transportStatsProbe() {
+    if (!room?.relay) return null;
+    const wt = new WebTransport(room.relay, { protocols: ["moqt-18"] });
+    try {
+      await wt.ready;
+      if (typeof wt.getStats !== "function") return { getStats: false };
+      await new Promise((r) => setTimeout(r, 500));
+      const stats = await wt.getStats();
+      const out = {};
+      for (const key in stats) out[key] = typeof stats[key] === "bigint" ? Number(stats[key]) : stats[key];
+      return { getStats: true, stats: out };
+    } catch (e) {
+      return { getStats: typeof wt.getStats === "function", error: String(e?.message ?? e) };
+    } finally {
+      try { wt.close(); } catch { /* Closed already. */ }
+    }
+  },
   /** room.getStats() without the relay URL, which holds the relay's token. */
   async roomStats() {
     const s = await room?.getStats();
