@@ -186,7 +186,7 @@ pub fn scaled_rgb(resizer: &mut Resizer, picture: &I420, width: u32, height: u32
     {
         let c = (row / 2) * cw as usize;
         let (u, v) = (&u[c..c + cw as usize], &v[c..c + cw as usize]);
-        for (x, (px, &l)) in out.chunks_exact_mut(3).zip(luma).enumerate() {
+        for (x, (px, &l)) in out.as_chunks_mut::<3>().0.iter_mut().zip(luma).enumerate() {
             let (cu, cv) = (usize::from(u[x / 2]), usize::from(v[x / 2]));
             let l = tables.y[usize::from(l)];
             px[0] = clamp8(l + tables.rv[cv]);
