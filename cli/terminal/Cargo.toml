@@ -24,10 +24,7 @@ devices = ["moqqy-meet-media/devices"]
 [dependencies]
 moqqy-meet-media = { path = "../media", version = "0.1.0", default-features = false }
 # The publisher and subscriber: moqqy's Tokio driver, over WebTransport.
-# moqqy 0.3.0 from crates.io in the published package. Until that is on
-# crates.io, builds here take the same code from moqqy's release commit
-# (moqqy PR #70); drop `git` and `rev` once it is published.
-moqqy = { version = "0.3.0", git = "https://github.com/dineshadhi/moqqy", rev = "1d2d8d87d237f0aa71f6b74642ec3313f2b40c1c", default-features = false, features = ["quinn", "tokio"] }
+moqqy = { version = "0.3.0", default-features = false, features = ["quinn", "tokio"] }
 rustls-pki-types = { version = "1", features = ["std"] }
 # Two crypto providers end up in the build (ring and aws-lc-rs), so main
 # picks aws-lc-rs, the one moqqy uses, for every TLS connection.
