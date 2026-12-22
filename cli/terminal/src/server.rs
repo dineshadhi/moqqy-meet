@@ -12,7 +12,7 @@ pub enum ServerError {
 
 fn client() -> reqwest::Client {
     reqwest::Client::builder()
-        .user_agent(concat!("moqqy-meet-cli/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("moqqy-meet/", env!("CARGO_PKG_VERSION")))
         .timeout(std::time::Duration::from_secs(15))
         .build()
         .expect("a reqwest client")

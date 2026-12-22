@@ -15,7 +15,7 @@
 // (cli/terminal/examples/test_relay.rs) on this machine, which Chrome
 // trusts by the hash of its short-lived certificate.
 //
-//   cargo build --manifest-path cli/Cargo.toml -p moqqy-meet-cli --examples --bins
+//   cargo build --manifest-path cli/Cargo.toml -p moqqy-meet --examples --bins
 //   node e2e/terminal.mjs
 //
 // Optional: CHROME, MOQQY_MEET (the terminal binary), TEST_RELAY.

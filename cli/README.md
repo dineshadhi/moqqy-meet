@@ -24,6 +24,12 @@ ALSA's headers too (`sudo apt install libasound2-dev` on Debian and Ubuntu,
 libvpx is built with its fast x86 code.
 
 ```
+cargo install moqqy-meet
+```
+
+To build from a checkout instead:
+
+```
 git clone --recurse-submodules https://github.com/dineshadhi/moqqy-meet
 cd moqqy-meet
 cargo install --path cli/terminal

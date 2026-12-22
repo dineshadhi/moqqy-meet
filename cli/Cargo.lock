@@ -893,7 +893,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -1736,7 +1736,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "moqqy-meet-cli"
+name = "moqqy"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3ef5e14f0c5399cc1cdf458ad79ef55f19f541fdc69b5b06b98c13a777045b8c"
+dependencies = [
+ "bytes",
+ "quinn-proto",
+ "rustls",
+ "rustls-pki-types",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "url",
+ "webpki-roots 1.0.12",
+]
+
+[[package]]
+name = "moqqy-meet"
 version = "0.1.0"
 dependencies = [
  "bytes",
@@ -1745,8 +1762,8 @@ dependencies = [
  "fast_image_resize",
  "futures-util",
  "image",
+ "moqqy",
  "moqqy-meet-media",
- "moqqy-rs",
  "ratatui",
  "ratatui-image",
  "rcgen",
@@ -1780,34 +1797,6 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "zune-jpeg",
-]
-
-[[package]]
-name = "moqqy-proto"
-version = "0.2.0"
-source = "git+https://github.com/dineshadhi/moqqy?rev=1b8a3e740b67b550cda985033de18a70582e4132#1b8a3e740b67b550cda985033de18a70582e4132"
-dependencies = [
- "bytes",
- "quinn-proto",
- "rustls",
- "rustls-pki-types",
- "thiserror 2.0.21",
- "tracing",
- "url",
- "webpki-roots 1.0.12",
-]
-
-[[package]]
-name = "moqqy-rs"
-version = "0.2.0"
-source = "git+https://github.com/dineshadhi/moqqy?rev=1b8a3e740b67b550cda985033de18a70582e4132#1b8a3e740b67b550cda985033de18a70582e4132"
-dependencies = [
- "bytes",
- "moqqy-proto",
- "rustls-pki-types",
- "thiserror 2.0.21",
- "tokio",
- "url",
 ]
 
 [[package]]
@@ -2562,7 +2551,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2947,7 +2936,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -3334,10 +3323,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.4",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix 1.1.6",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -4036,7 +4025,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

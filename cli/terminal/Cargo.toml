@@ -1,5 +1,5 @@
 [package]
-name = "moqqy-meet-cli"
+name = "moqqy-meet"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -7,7 +7,9 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 description = "Start and join moqqy-meet video calls in the terminal"
-publish = false
+readme = "../README.md"
+keywords = ["moq", "video-call", "terminal", "webtransport", "tui"]
+categories = ["command-line-utilities", "multimedia"]
 default-run = "moqqy-meet"
 
 [[bin]]
@@ -20,11 +22,9 @@ default = ["devices"]
 devices = ["moqqy-meet-media/devices"]
 
 [dependencies]
-moqqy-meet-media = { path = "../media", default-features = false }
+moqqy-meet-media = { path = "../media", version = "0.1.0", default-features = false }
 # The publisher and subscriber: moqqy's Tokio driver, over WebTransport.
-# From moqqy's repository until a release on crates.io carries the
-# connection stats (moqqy-rs, moqqy PR #68).
-moqqy = { package = "moqqy-rs", git = "https://github.com/dineshadhi/moqqy", rev = "1b8a3e740b67b550cda985033de18a70582e4132", default-features = false, features = ["quinn", "tokio"] }
+moqqy = { version = "0.3.0", default-features = false, features = ["quinn", "tokio"] }
 rustls-pki-types = { version = "1", features = ["std"] }
 # Two crypto providers end up in the build (ring and aws-lc-rs), so main
 # picks aws-lc-rs, the one moqqy uses, for every TLS connection.

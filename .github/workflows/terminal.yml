@@ -63,7 +63,7 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       # Unit tests, and two terminals in a call through a local relay.
       - run: cargo test
-      - run: cargo run -p moqqy-meet-cli -- devices
+      - run: cargo run -p moqqy-meet -- devices
 
   browser:
     # The terminal starts a call and the browser app joins it: video, sound
@@ -85,7 +85,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: cli
-      - run: cargo build --manifest-path cli/Cargo.toml -p moqqy-meet-cli --bins --examples
+      - run: cargo build --manifest-path cli/Cargo.toml -p moqqy-meet --bins --examples
       - name: Terminal and browser through a local relay
         run: node e2e/terminal.mjs
       - name: Terminal and browser through the MoQ relay

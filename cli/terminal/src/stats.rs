@@ -202,12 +202,13 @@ impl Net {
     }
 }
 
-/// Cities of Cloudflare data centers, read from the web app's table in
-/// public/moqqy/meet/stats.js, so both show the same names.
+/// Cities of Cloudflare data centers, from a copy (colo_cities.js) of the
+/// web app's table in public/moqqy/meet/stats.js, so both show the same
+/// names.
 fn colo_table() -> &'static Vec<(String, String)> {
     static TABLE: OnceLock<Vec<(String, String)>> = OnceLock::new();
     TABLE.get_or_init(|| {
-        let js = include_str!("../../../public/moqqy/meet/stats.js");
+        let js = include_str!("colo_cities.js");
         let Some(start) = js.find("COLO_CITIES = Object.freeze({") else {
             return Vec::new();
         };
@@ -378,6 +379,22 @@ pub fn net_line(n: &Net) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// colo_cities.js is a copy of the web app's table; in a checkout of
+    /// moqqy-meet the two must match.
+    #[test]
+    fn colo_table_matches_the_web_app() {
+        let web = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/moqqy/meet/stats.js");
+        let Ok(js) = std::fs::read_to_string(web) else {
+            return;
+        };
+        let start = js.find("export const COLO_CITIES").expect("COLO_CITIES in stats.js");
+        let end = start + js[start..].find("});").expect("end of COLO_CITIES") + 3;
+        assert!(
+            include_str!("colo_cities.js").contains(&js[start..end]),
+            "cli/terminal/src/colo_cities.js differs from COLO_CITIES in public/moqqy/meet/stats.js; copy it again"
+        );
+    }
+
     use super::*;
 
     #[test]

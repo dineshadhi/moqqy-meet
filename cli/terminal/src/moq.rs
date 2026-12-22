@@ -152,7 +152,7 @@ async fn run(options: MoqOptions, mut commands: mpsc::Receiver<MoqCommand>, even
         ));
         let client_options = ClientOptions {
             extra_roots: options.extra_roots.clone(),
-            implementation: Some(concat!("moqqy-meet-cli/", env!("CARGO_PKG_VERSION")).into()),
+            implementation: Some(concat!("moqqy-meet/", env!("CARGO_PKG_VERSION")).into()),
             ..ClientOptions::default()
         };
         let client = tokio::select! {
