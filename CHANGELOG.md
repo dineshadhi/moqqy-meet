@@ -4,7 +4,7 @@
 
 The first version: a video call app to deploy on Cloudflare, and a terminal client.
 
-- The terminal client is on crates.io: `cargo install moqqy-meet`. The package that was `moqqy-meet-cli` is now `moqqy-meet` (the command was already `moqqy-meet`), and its media crate is published as `moqqy-meet-media`, with the libvpx and libopus sources it builds. It uses moqqy-rs 0.3.0 from crates.io in place of a commit from moqqy's repository. Pushing a tag `moqqy-meet-vX.Y.Z` publishes both and makes a GitHub release.
+- The terminal client is on crates.io: `cargo install moqqy-meet`. The package that was `moqqy-meet-cli` is now `moqqy-meet` (the command was already `moqqy-meet`), and its media crate is published as `moqqy-meet-media`, with the libvpx and libopus sources it builds. It uses moqqy 0.3.0 from crates.io in place of a commit from moqqy's repository. Pushing a tag `moqqy-meet-vX.Y.Z` publishes both and makes a GitHub release.
 
 - The terminal client sends a steady 30 frames a second and no longer blinks. It skipped any camera frame that came less than 33 ms after the last one, and cameras run a little early or late, so about every other frame was skipped and it sent about 20 a second; it now goes by each frame's capture time and allows a quarter frame early. In terminals with Kitty graphics (Kitty, Ghostty) each tile keeps one image and every new picture replaces it in place, where before each picture was a new image, which blinked and left the old pictures in the terminal's memory. The screen is redrawn 30 times a second (it was 15), and a picture is no longer taken for the previous one when it lands at the same memory address.
 
